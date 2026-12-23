@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using FootballBooking.Application.Common.Security;
-using FootballBooking.Infrastructure.Payments;
+using FootballBooking.Application.Payments;
 
 namespace FootballBooking.Tests.Regression;
 

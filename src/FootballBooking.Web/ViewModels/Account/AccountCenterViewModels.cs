@@ -1,3 +1,4 @@
+using FootballBooking.Application.Payments;
 using System.ComponentModel.DataAnnotations;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Domain.Bookings;
@@ -66,14 +67,6 @@ public sealed class CustomerPhoneVerifyViewModel
     public string Code { get; set; } = string.Empty;
     public string MaskedPhone { get; set; } = string.Empty;
 }
-
-public sealed record CustomerPaymentLedgerRow(string BookingCode, Guid BookingId,
-    PaymentRecordType Type, PaymentMethod Method, long Amount, PaymentRecordStatus Status,
-    string? TransactionCode, DateTimeOffset CreatedAtUtc);
-
-public sealed record CustomerPaymentAttemptRow(string BookingCode, Guid BookingId,
-    PaymentMethod Method, long Amount, PaymentAttemptStatus Status,
-    string RequestCode, DateTimeOffset CreatedAtUtc);
 
 public sealed class CustomerPaymentHistoryViewModel
 {

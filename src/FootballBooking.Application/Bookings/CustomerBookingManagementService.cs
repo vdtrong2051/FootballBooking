@@ -1,15 +1,12 @@
-using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Time;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
 using FootballBooking.Domain.Payments;
-using FootballBooking.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
-namespace FootballBooking.Infrastructure.Bookings;
+namespace FootballBooking.Application.Bookings;
 
 public sealed class CustomerBookingManagementService(
-    ApplicationDbContext db, IBookingService bookings, IBookingWriteLock writeLock,
+    ICustomerBookingStore store, IBookingService bookings, IBookingWriteLock writeLock,
     ISystemClock clock, BookingPolicyOptions policy) : ICustomerBookingManagementService
 {
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(5);
@@ -17,15 +14,13 @@ public sealed class CustomerBookingManagementService(
 
     public async Task<ReschedulePreview> PreviewAsync(RescheduleRequest request, CancellationToken ct = default)
     {
-        var booking = await db.Bookings.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.BookingId, ct);
+        var booking = await store.FindBookingSnapshotAsync(request.BookingId, ct);
         return await EvaluateAsync(booking, request, ct);
     }
 
     public async Task<RescheduleOutcome> RescheduleAsync(RescheduleRequest request, CancellationToken ct = default)
     {
-        var original = await db.Bookings.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.BookingId, ct);
+        var original = await store.FindBookingSnapshotAsync(request.BookingId, ct);
         if (original is null) return RescheduleOutcome.Fail("Không tìm thấy booking.");
 
         // Both dates use the same lock key as GĐ5-A booking creation. Always sort keys to avoid deadlocks.
@@ -40,7 +35,7 @@ public sealed class CustomerBookingManagementService(
                 acquired.Add(handle);
             }
 
-            var booking = await db.Bookings.FirstOrDefaultAsync(x => x.Id == request.BookingId, ct);
+            var booking = await store.GetBookingAsync(request.BookingId, ct);
             if (booking is null || booking.FieldId != original.FieldId || booking.BookingDate != original.BookingDate
                 || booking.StartMinute != original.StartMinute || booking.EndMinute != original.EndMinute
                 || booking.UpdatedAtUtc != original.UpdatedAtUtc)
@@ -60,12 +55,10 @@ public sealed class CustomerBookingManagementService(
                 request.NewStartMinute + request.DurationMinutes, preview.NewCourt, clock.UtcNow);
             // Old unpaid payment instructions may no longer match the post-change balance.
             // Payment confirmation takes the original field/date lock as well.
-            var openAttempts = await db.PaymentAttempts
-                .Where(x => x.BookingId == booking.Id && x.Status == PaymentAttemptStatus.Pending)
-                .ToListAsync(ct);
+            var openAttempts = await store.ListPendingPaymentAttemptsAsync(booking.Id, ct);
             foreach (var attempt in openAttempts) attempt.Cancel(clock.UtcNow);
-            db.BookingRescheduleHistory.Add(audit);
-            await db.SaveChangesAsync(ct);
+            store.AddRescheduleHistory(audit);
+            await store.SaveChangesAsync(ct);
             return RescheduleOutcome.Ok();
         }
         finally
@@ -100,13 +93,11 @@ public sealed class CustomerBookingManagementService(
             return ReschedulePreview.Fail("Giờ mới cần cách hiện tại ít nhất thời hạn đổi lịch.");
         if (input.NewDate > DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, VietnamZone).DateTime).AddMonths(6))
             return ReschedulePreview.Fail("Chỉ hỗ trợ đổi lịch trong 6 tháng tới.");
-        var changeCount = await db.BookingRescheduleHistory.CountAsync(x => x.BookingId == booking.Id, ct);
+        var changeCount = await store.CountReschedulesAsync(booking.Id, ct);
         if (changeCount >= Math.Clamp(policy.MaxCustomerReschedules, 1, 5))
             return ReschedulePreview.Fail("Đã vượt số lần tự đổi lịch. Vui lòng liên hệ nhân viên.");
 
-        var field = await db.Fields.AsNoTracking()
-            .Include(x => x.Zone).Include(x => x.OperatingHours).Include(x => x.Blocks)
-            .FirstOrDefaultAsync(x => x.Id == booking.FieldId, ct);
+        var field = await store.GetFieldScheduleAsync(booking.FieldId, ct);
         if (field is null || field.Status != FieldStatus.Active || field.Zone is { IsActive: false })
             return ReschedulePreview.Fail("Sân hoặc khu hiện không nhận đặt mới.");
         if (input.NewStartMinute % field.SlotStepMinutes != 0 ||
@@ -119,9 +110,7 @@ public sealed class CustomerBookingManagementService(
         var end = input.NewStartMinute + input.DurationMinutes;
         if (field.Blocks.Any(x => x.BlockDate == input.NewDate && input.NewStartMinute < x.EndMinute && end > x.StartMinute))
             return ReschedulePreview.Fail("Giờ mới bị khóa do bảo trì hoặc sự kiện.");
-        var rivals = await db.Bookings.AsNoTracking()
-            .Where(x => x.FieldId == booking.FieldId && x.BookingDate == input.NewDate && x.Id != booking.Id)
-            .ToListAsync(ct);
+        var rivals = await store.ListOtherBookingsAsync(booking.FieldId, input.NewDate, booking.Id, ct);
         if (rivals.Any(x => x.BlocksAvailability(now) && x.Overlaps(input.NewDate, input.NewStartMinute, end)))
             return ReschedulePreview.Fail("Khung giờ mới đã được giữ hoặc xác nhận.");
 
@@ -156,8 +145,7 @@ public sealed class CustomerBookingManagementService(
     {
         if (request.SeriesId == Guid.Empty || request.CustomerUserId == Guid.Empty || request.FieldId == Guid.Empty)
             return RecurringOutcome.Fail("Yêu cầu chuỗi đặt sân không hợp lệ.");
-        var earlier = await db.RecurringBookingSeries.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.SeriesId, ct);
+        var earlier = await store.FindSeriesAsync(request.SeriesId, ct);
         if (earlier is not null)
             return earlier.CustomerUserId == request.CustomerUserId
                 ? RecurringOutcome.Ok(earlier.Id) : RecurringOutcome.Fail("Yêu cầu không thuộc tài khoản.");
@@ -173,8 +161,8 @@ public sealed class CustomerBookingManagementService(
         var series = new RecurringBookingSeries(request.SeriesId, request.CustomerUserId,
             request.FieldId, request.FirstDate, request.StartMinute, request.DurationMinutes,
             request.Weeks, clock.UtcNow);
-        db.RecurringBookingSeries.Add(series);
-        await db.SaveChangesAsync(ct);
+        store.AddSeries(series);
+        await store.SaveChangesAsync(ct);
         // Each occurrence independently uses the GD5-A lock and existing payment-hold policy.
         for (var week = 0; week < request.Weeks; week++)
         {
@@ -185,24 +173,20 @@ public sealed class CustomerBookingManagementService(
                 "Đặt định kỳ: " + request.SeriesId.ToString("N"),
                 BookingSource.CustomerAccount, null, null, null,
                 request.CustomerUserId), ct);
-            db.RecurringBookingOccurrences.Add(new RecurringBookingOccurrence(Guid.NewGuid(),
+            store.AddOccurrence(new RecurringBookingOccurrence(Guid.NewGuid(),
                 series.Id, date, create.Succeeded ? create.BookingId : null,
                 create.Succeeded ? null : string.Join(" ", create.Errors), clock.UtcNow));
-            await db.SaveChangesAsync(ct);
+            await store.SaveChangesAsync(ct);
         }
         return RecurringOutcome.Ok(series.Id);
     }
 
     public async Task<RecurringSeriesDto?> GetSeriesAsync(Guid seriesId, Guid customerUserId, CancellationToken ct = default)
     {
-        var series = await db.RecurringBookingSeries.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == seriesId && x.CustomerUserId == customerUserId, ct);
-        if (series is null) return null;
-        var items = await db.RecurringBookingOccurrences.AsNoTracking()
-            .Where(x => x.SeriesId == seriesId).OrderBy(x => x.BookingDate).ToListAsync(ct);
-        var ids = items.Where(x => x.BookingId.HasValue).Select(x => x.BookingId!.Value).ToArray();
-        var codes = await db.Bookings.AsNoTracking().Where(x => ids.Contains(x.Id))
-            .Select(x => new { x.Id, x.BookingCode }).ToDictionaryAsync(x => x.Id, x => x.BookingCode, ct);
+        var series = await store.FindSeriesAsync(seriesId, ct);
+        if (series is null || series.CustomerUserId != customerUserId) return null;
+        var items = await store.ListOccurrencesAsync(seriesId, ct);
+        var codes = await store.GetSeriesBookingCodesAsync(seriesId, ct);
         return new RecurringSeriesDto(series.Id, series.FieldId, series.FirstDate,
             series.StartMinute, series.DurationMinutes, series.Weeks,
             items.Select(x => new RecurringOccurrenceDto(x.BookingDate,
@@ -212,12 +196,8 @@ public sealed class CustomerBookingManagementService(
 
     public async Task<IReadOnlyList<RecurringSeriesSummaryDto>> ListSeriesAsync(Guid customerUserId, CancellationToken ct = default)
     {
-        var series = await db.RecurringBookingSeries.AsNoTracking()
-            .Where(x => x.CustomerUserId == customerUserId)
-            .OrderByDescending(x => x.CreatedAtUtc).Take(50).ToListAsync(ct);
-        var ids = series.Select(x => x.Id).ToArray();
-        var occurrences = await db.RecurringBookingOccurrences.AsNoTracking()
-            .Where(x => ids.Contains(x.SeriesId)).ToListAsync(ct);
+        var series = await store.ListSeriesAsync(customerUserId, 50, ct);
+        var occurrences = await store.ListCustomerOccurrencesAsync(customerUserId, ct);
         return series.Select(x => new RecurringSeriesSummaryDto(x.Id, x.FirstDate, x.Weeks,
             occurrences.Count(y => y.SeriesId == x.Id && y.BookingId is not null),
             occurrences.Count(y => y.SeriesId == x.Id))).ToArray();

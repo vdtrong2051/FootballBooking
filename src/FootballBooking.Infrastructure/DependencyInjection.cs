@@ -3,6 +3,7 @@ using FootballBooking.Application.Payments;
 using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
 using FootballBooking.Application.Reports;
+using FootballBooking.Application.Staff;
 using FootballBooking.Infrastructure.Bookings;
 using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Fields;
@@ -10,11 +11,14 @@ using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Infrastructure.Payments;
 using FootballBooking.Infrastructure.Reports;
 using FootballBooking.Infrastructure.SeedData;
+using FootballBooking.Infrastructure.Staff;
 using FootballBooking.Infrastructure.Time;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace FootballBooking.Infrastructure;
 
@@ -57,11 +61,15 @@ public static class DependencyInjection
         services.AddScoped<IFieldStore, EfFieldStore>();
         services.AddScoped<IFieldZoneStore, EfFieldZoneStore>();
         services.AddScoped<IBookingStore, EfBookingStore>();
-        services.AddScoped<ICustomerBookingManagementService, CustomerBookingManagementService>();
+        services.AddScoped<ICustomerBookingStore, EfCustomerBookingStore>();
         services.AddScoped<GuestBookingOtpService>();
-        services.AddScoped<IBookingOperationsService, EfBookingOperationsService>();
+        services.AddScoped<IBookingOperationsStore, EfBookingOperationsStore>();
         services.Configure<PaymentOptions>(configuration.GetSection(PaymentOptions.SectionName));
-        services.AddScoped<IPaymentAttemptService, EfPaymentAttemptService>();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<PaymentOptions>>().Value);
+        services.AddSingleton(sp => new PaymentEnvironment(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()));
+        services.AddScoped<IPaymentAttemptStore, EfPaymentAttemptStore>();
+        services.AddScoped<ICustomerPaymentHistory, EfCustomerPaymentHistory>();
+        services.AddScoped<IStaffActivityStore, EfStaffActivityStore>();
         services.AddScoped<IReportStore, EfReportStore>();
 
         services.AddScoped<DevelopmentFieldSeeder>();

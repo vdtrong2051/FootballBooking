@@ -1,5 +1,4 @@
 using FootballBooking.Application.Payments;
-using FootballBooking.Infrastructure.Payments;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 

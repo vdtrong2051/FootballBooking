@@ -1,18 +1,15 @@
-using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Time;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
-using FootballBooking.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 
-namespace FootballBooking.Infrastructure.Bookings;
+namespace FootballBooking.Application.Bookings;
 
 /// <summary>
 /// GĐ5-B operational write model. All transitions and monetary changes are
 /// serialized by the same field/day MySQL named lock as booking/payment creation.
 /// </summary>
-public sealed class EfBookingOperationsService(
-    ApplicationDbContext db,
+public sealed class BookingOperationsService(
+    IBookingOperationsStore store,
     IBookingWriteLock writeLock,
     IBookingService bookingService,
     ISystemClock clock,
@@ -23,14 +20,15 @@ public sealed class EfBookingOperationsService(
     public async Task<BookingCommandResult> CheckInAsync(Guid bookingId, BookingOperator actor, CancellationToken ct = default)
     {
         if (!actor.IsValid) return InvalidActor();
-        var info = await LookupAsync(bookingId, ct);
+        var info = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (info is null) return Missing();
-        await using var held = await writeLock.TryAcquireAsync(info.Value.FieldId, info.Value.Day, LockTimeout, ct);
+        await using var held = await writeLock.TryAcquireAsync(info.FieldId, info.BookingDate, LockTimeout, ct);
         if (held is null) return Busy();
-        var booking = await db.Bookings.FirstAsync(x => x.Id == bookingId, ct);
+        var booking = await store.GetBookingAsync(bookingId, ct);
+        if (booking is null) return Missing();
         if (booking.Status != BookingStatus.Confirmed)
             return Reject("Chỉ booking đã xác nhận mới được check-in; không ghi trùng lượt đến.");
-        if (await db.BookingSessions.AnyAsync(x => x.BookingId == bookingId, ct))
+        if (await store.GetSessionAsync(bookingId, ct) is not null)
             return Reject("Booking đã có check-in; không được ghi đè thời gian thực tế.");
         var now = clock.UtcNow;
         var scheduledStart = booking.BookingDate.ToDateTime(TimeOnly.MinValue).AddMinutes(booking.StartMinute);
@@ -48,20 +46,21 @@ public sealed class EfBookingOperationsService(
             snapshotRate, policy.OvertimeGraceMinutes, policy.OvertimeBillingStepMinutes,
             now, actor.UserId, actor.DisplayName, actor.Role);
         booking.MarkCheckedIn(now);
-        db.BookingSessions.Add(session);
-        await db.SaveChangesAsync(ct);
+        store.AddSession(session);
+        await store.SaveChangesAsync(ct);
         return BookingCommandResult.Success(booking.BookingCode, booking.Id);
     }
 
     public async Task<BookingCommandResult> StartAsync(Guid bookingId, BookingOperator actor, CancellationToken ct = default)
     {
         if (!actor.IsValid) return InvalidActor();
-        var info = await LookupAsync(bookingId, ct);
+        var info = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (info is null) return Missing();
-        await using var held = await writeLock.TryAcquireAsync(info.Value.FieldId, info.Value.Day, LockTimeout, ct);
+        await using var held = await writeLock.TryAcquireAsync(info.FieldId, info.BookingDate, LockTimeout, ct);
         if (held is null) return Busy();
-        var booking = await db.Bookings.FirstAsync(x => x.Id == bookingId, ct);
-        var session = await db.BookingSessions.FirstOrDefaultAsync(x => x.BookingId == bookingId, ct);
+        var booking = await store.GetBookingAsync(bookingId, ct);
+        if (booking is null) return Missing();
+        var session = await store.GetSessionAsync(bookingId, ct);
         if (booking.Status != BookingStatus.CheckedIn || session is null || session.StartedAtUtc is not null)
             return Reject("Phải check-in hợp lệ trước khi bắt đầu; không thể bắt đầu hai lần.");
         var now = clock.UtcNow;
@@ -71,7 +70,7 @@ public sealed class EfBookingOperationsService(
             return Reject("Đã quá muộn để bắt đầu ca theo lịch. Cần nhân viên điều phối xử lý.");
         session.Start(now, actor.UserId, actor.DisplayName, actor.Role);
         booking.Start(now);
-        await db.SaveChangesAsync(ct);
+        await store.SaveChangesAsync(ct);
         return BookingCommandResult.Success(booking.BookingCode, booking.Id);
     }
 
@@ -79,12 +78,13 @@ public sealed class EfBookingOperationsService(
         BookingOperator actor, CancellationToken ct = default)
     {
         if (!actor.IsValid) return InvalidActor();
-        var info = await LookupAsync(bookingId, ct);
+        var info = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (info is null) return Missing();
-        await using var held = await writeLock.TryAcquireAsync(info.Value.FieldId, info.Value.Day, LockTimeout, ct);
+        await using var held = await writeLock.TryAcquireAsync(info.FieldId, info.BookingDate, LockTimeout, ct);
         if (held is null) return Busy();
-        var booking = await db.Bookings.FirstAsync(x => x.Id == bookingId, ct);
-        var session = await db.BookingSessions.FirstOrDefaultAsync(x => x.BookingId == bookingId, ct);
+        var booking = await store.GetBookingAsync(bookingId, ct);
+        if (booking is null) return Missing();
+        var session = await store.GetSessionAsync(bookingId, ct);
         if (booking.Status is not (BookingStatus.CheckedIn or BookingStatus.InProgress)
             || session is null || session.EndedAtUtc is not null)
             return Reject("Chỉ gia hạn lượt đã check-in và chưa kết thúc.");
@@ -97,10 +97,7 @@ public sealed class EfBookingOperationsService(
         var previousEnd = booking.BookingDate.ToDateTime(TimeOnly.MinValue).AddMinutes(oldEnd);
         if (localNow > previousEnd.AddMinutes(policy.MaxLateStartMinutes))
             return Reject("Đã quá thời hạn gia hạn sau giờ kết thúc dự kiến; cần Owner đối soát.");
-        var field = await db.Fields
-            .Include(f => f.OperatingHours)
-            .Include(f => f.Blocks)
-            .FirstOrDefaultAsync(f => f.Id == booking.FieldId, ct);
+        var field = await store.GetFieldScheduleAsync(booking.FieldId, ct);
         if (field is null || field.Status != FieldStatus.Active)
             return Reject("Sân đang đóng hoặc không còn hoạt động.");
         if (newEndMinute % field.SlotStepMinutes != 0)
@@ -112,9 +109,7 @@ public sealed class EfBookingOperationsService(
         if (field.Blocks.Any(b => b.BlockDate == booking.BookingDate
             && oldEnd < b.EndMinute && newEndMinute > b.StartMinute))
             return Reject("Khoảng giờ gia hạn bị khóa vì bảo trì hoặc sự kiện.");
-        var otherBookings = await db.Bookings
-            .Where(x => x.FieldId == booking.FieldId && x.BookingDate == booking.BookingDate && x.Id != bookingId)
-            .ToListAsync(ct);
+        var otherBookings = await store.ListOtherBookingsAsync(booking.FieldId, booking.BookingDate, bookingId, ct);
         if (otherBookings.Any(x => x.BlocksAvailability(now)
             && x.Overlaps(booking.BookingDate, oldEnd, newEndMinute)))
             return Reject("Gia hạn trùng booking khác hoặc lượt giữ sân đang còn hạn.");
@@ -125,22 +120,23 @@ public sealed class EfBookingOperationsService(
         booking.ExtendTo(newEndMinute, now);
         booking.AddOperationalCharge(quote.CourtAmount, now);
         session.Extend(newEndMinute, lastRate);
-        db.BookingExtraCharges.Add(new BookingExtraCharge(Guid.NewGuid(), booking.Id,
+        store.AddExtraCharge(new BookingExtraCharge(Guid.NewGuid(), booking.Id,
             BookingExtraChargeKind.Extension, oldEnd, newEndMinute, newEndMinute - oldEnd,
             lastRate, quote.CourtAmount, "Phí gia hạn đã xác nhận", actor.UserId, now));
-        await db.SaveChangesAsync(ct);
+        await store.SaveChangesAsync(ct);
         return BookingCommandResult.Success(booking.BookingCode, booking.Id);
     }
 
     public async Task<BookingCommandResult> FinishAsync(Guid bookingId, BookingOperator actor, CancellationToken ct = default)
     {
         if (!actor.IsValid) return InvalidActor();
-        var info = await LookupAsync(bookingId, ct);
+        var info = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (info is null) return Missing();
-        await using var held = await writeLock.TryAcquireAsync(info.Value.FieldId, info.Value.Day, LockTimeout, ct);
+        await using var held = await writeLock.TryAcquireAsync(info.FieldId, info.BookingDate, LockTimeout, ct);
         if (held is null) return Busy();
-        var booking = await db.Bookings.FirstAsync(x => x.Id == bookingId, ct);
-        var session = await db.BookingSessions.FirstOrDefaultAsync(x => x.BookingId == bookingId, ct);
+        var booking = await store.GetBookingAsync(bookingId, ct);
+        if (booking is null) return Missing();
+        var session = await store.GetSessionAsync(bookingId, ct);
         if (booking.Status != BookingStatus.InProgress || session?.StartedAtUtc is null
             || session.EndedAtUtc is not null)
             return Reject("Booking không đang sử dụng hoặc thiếu dữ liệu bắt đầu thực tế.");
@@ -157,7 +153,7 @@ public sealed class EfBookingOperationsService(
         if (calculated.Amount > 0)
         {
             booking.AddOperationalCharge(calculated.Amount, now);
-            db.BookingExtraCharges.Add(new BookingExtraCharge(Guid.NewGuid(), booking.Id,
+            store.AddExtraCharge(new BookingExtraCharge(Guid.NewGuid(), booking.Id,
                 BookingExtraChargeKind.Overtime, booking.EndMinute, booking.EndMinute,
                 calculated.BilledMinutes, session.OvertimeRatePerHour, calculated.Amount,
                 $"Quá giờ {calculated.OvertimeMinutes} phút; tính phí {calculated.BilledMinutes} phút",
@@ -166,15 +162,8 @@ public sealed class EfBookingOperationsService(
         session.Finish(now, actor.UserId, actor.DisplayName, actor.Role,
             calculated.OvertimeMinutes, calculated.BilledMinutes, calculated.Amount);
         booking.Complete(now);
-        await db.SaveChangesAsync(ct);
+        await store.SaveChangesAsync(ct);
         return BookingCommandResult.Success(booking.BookingCode, booking.Id);
-    }
-
-    private async Task<(Guid FieldId, DateOnly Day)?> LookupAsync(Guid bookingId, CancellationToken ct)
-    {
-        var result = await db.Bookings.AsNoTracking().Where(x => x.Id == bookingId)
-            .Select(x => new { x.FieldId, x.BookingDate }).FirstOrDefaultAsync(ct);
-        return result is null ? null : (result.FieldId, result.BookingDate);
     }
 
     private static TimeZoneInfo VietnamTimeZone()

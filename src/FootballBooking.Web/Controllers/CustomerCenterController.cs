@@ -1,14 +1,13 @@
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Users;
-using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.ViewModels.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace FootballBooking.Web.Controllers;
 
@@ -20,7 +19,7 @@ public sealed class CustomerCenterController(
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
     IBookingService bookings,
-    ApplicationDbContext db,
+    ICustomerPaymentHistory paymentHistory,
     PhoneChangeOtpService phoneChange) : Controller
 {
     [HttpGet("")]
@@ -162,29 +161,11 @@ public sealed class CustomerCenterController(
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        // Important: strict CustomerUserId ownership; never associate guest bookings by phone.
-        var ledger = await (
-            from payment in db.Payments.AsNoTracking()
-            join booking in db.Bookings.AsNoTracking() on payment.BookingId equals booking.Id
-            where booking.CustomerUserId == user.Id
-            orderby payment.CreatedAtUtc descending
-            select new CustomerPaymentLedgerRow(booking.BookingCode, booking.Id,
-                payment.PaymentType, payment.Method, payment.Amount, payment.Status,
-                payment.TransactionCode, payment.CreatedAtUtc))
-            .Take(80).ToListAsync(ct);
-        var attempts = await (
-            from attempt in db.PaymentAttempts.AsNoTracking()
-            join booking in db.Bookings.AsNoTracking() on attempt.BookingId equals booking.Id
-            where booking.CustomerUserId == user.Id
-            orderby attempt.CreatedAtUtc descending
-            select new CustomerPaymentAttemptRow(booking.BookingCode, booking.Id,
-                attempt.Method, attempt.Amount, attempt.Status,
-                attempt.RequestCode, attempt.CreatedAtUtc))
-            .Take(80).ToListAsync(ct);
+        var history = await paymentHistory.GetAsync(user.Id, ct);
         return View(new CustomerPaymentHistoryViewModel
         {
-            ReceivedPayments = ledger,
-            Attempts = attempts
+            ReceivedPayments = history.ReceivedPayments,
+            Attempts = history.Attempts
         });
     }
 

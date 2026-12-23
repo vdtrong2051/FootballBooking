@@ -1,6 +1,6 @@
 using FootballBooking.Domain.Payments;
 
-namespace FootballBooking.Infrastructure.Payments;
+namespace FootballBooking.Application.Payments;
 
 public static class VietQrInstructions
 {

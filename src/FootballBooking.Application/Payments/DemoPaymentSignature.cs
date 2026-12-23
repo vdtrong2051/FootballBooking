@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace FootballBooking.Infrastructure.Payments;
+namespace FootballBooking.Application.Payments;
 
 public static class DemoPaymentSignature
 {

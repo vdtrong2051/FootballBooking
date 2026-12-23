@@ -2,9 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using FootballBooking.Application.Common.Security;
-using FootballBooking.Domain.Bookings;
+using FootballBooking.Application.Staff;
 using FootballBooking.Domain.Users;
-using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.Areas.Admin.ViewModels;
 using FootballBooking.Web.ViewModels.Shared;
@@ -20,7 +19,7 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Authorize(Policy = "OwnerOnly")]
 public sealed class StaffController(
     UserManager<ApplicationUser> userManager,
-    ApplicationDbContext dbContext) : Controller
+    IStaffActivityService staffActivity) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(string? month = null, CancellationToken cancellationToken = default)
@@ -268,27 +267,10 @@ public sealed class StaffController(
         DateOnly monthStart,
         CancellationToken cancellationToken)
     {
-        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
         var staffUsers = await userManager.GetUsersInRoleAsync(ApplicationRoles.Staff);
 
-        var bookingsInMonth = await dbContext.Bookings
-            .AsNoTracking()
-            .Where(booking => booking.BookingDate >= monthStart && booking.BookingDate <= monthEnd && booking.CreatedByUserId != null)
-            .ToListAsync(cancellationToken);
-
-        var paymentsInMonth = (await dbContext.Payments
-            .AsNoTracking()
-            .Where(payment =>
-                payment.RecordedByUserId != null
-                && payment.Status == PaymentRecordStatus.Succeeded
-                && payment.PaymentType == PaymentRecordType.Payment)
-            .ToListAsync(cancellationToken))
-            .Where(payment =>
-            {
-                var recordedDate = DateOnly.FromDateTime((payment.ProcessedAtUtc ?? payment.CreatedAtUtc).UtcDateTime);
-                return recordedDate >= monthStart && recordedDate <= monthEnd;
-            })
-            .ToArray();
+        var activity = await staffActivity.GetMonthlyActivityAsync(
+            staffUsers.Select(candidate => candidate.Id).ToArray(), monthStart, cancellationToken);
 
         var result = new List<StaffListItemViewModel>(staffUsers.Count);
         foreach (var user in staffUsers.OrderBy(candidate => candidate.FullName))
@@ -304,20 +286,12 @@ public sealed class StaffController(
                 permissions = StaffPermissions.DefaultStaffPermissions;
             }
 
-            var handledBookingsCount = bookingsInMonth.Count(booking => booking.CreatedByUserId == user.Id);
-            var handledBookingRevenue = bookingsInMonth
-                .Where(booking => booking.CreatedByUserId == user.Id && booking.Status != BookingStatus.Cancelled)
-                .Sum(booking => booking.PaidAmount);
-            var handledPaymentRevenue = paymentsInMonth
-                .Where(payment => payment.RecordedByUserId == user.Id)
-                .Sum(payment => payment.Amount);
-            var totalHandledRevenue = Math.Max(handledBookingRevenue, handledPaymentRevenue);
-
+            var handled = activity[user.Id];
             var salary = StaffPermissions.CalculateSalary(
                 user.BaseSalary,
                 user.HourlyRate,
                 user.StandardHoursPerMonth,
-                totalHandledRevenue,
+                handled.HandledRevenue,
                 user.CommissionPercent);
 
             result.Add(new StaffListItemViewModel(
@@ -328,7 +302,7 @@ public sealed class StaffController(
                 user.CreatedAtUtc,
                 user.LastLoginAtUtc,
                 permissions,
-                handledBookingsCount,
+                handled.HandledBookings,
                 salary));
         }
 

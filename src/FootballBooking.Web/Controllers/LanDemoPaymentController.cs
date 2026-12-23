@@ -1,7 +1,6 @@
 using System.Net;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Payments;
-using FootballBooking.Infrastructure.Payments;
 using FootballBooking.Web.Payments;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;

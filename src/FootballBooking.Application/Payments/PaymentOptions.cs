@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace FootballBooking.Infrastructure.Payments;
+namespace FootballBooking.Application.Payments;
 
 public sealed class PaymentOptions
 {

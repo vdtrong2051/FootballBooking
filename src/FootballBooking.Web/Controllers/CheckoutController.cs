@@ -3,7 +3,6 @@ using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Payments;
-using FootballBooking.Infrastructure.Payments;
 using FootballBooking.Web.ViewModels.Payments;
 using FootballBooking.Web.Payments;
 using Microsoft.AspNetCore.DataProtection;

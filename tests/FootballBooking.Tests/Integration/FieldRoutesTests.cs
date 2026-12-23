@@ -254,14 +254,14 @@ public sealed class FieldRoutesTests
         await using var scope = factory.Services.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<FootballBooking.Infrastructure.Identity.ApplicationUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<Microsoft.AspNetCore.Identity.IdentityRole<Guid>>>();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         if (!await roleManager.RoleExistsAsync(FootballBooking.Application.Common.Security.ApplicationRoles.Staff))
         {
             await roleManager.CreateAsync(new Microsoft.AspNetCore.Identity.IdentityRole<Guid>(FootballBooking.Application.Common.Security.ApplicationRoles.Staff));
         }
 
-        var staffController = new FootballBooking.Web.Areas.Admin.Controllers.StaffController(userManager, dbContext)
+        var staffController = new FootballBooking.Web.Areas.Admin.Controllers.StaffController(userManager,
+            scope.ServiceProvider.GetRequiredService<FootballBooking.Application.Staff.IStaffActivityService>())
         {
             TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(
                 new Microsoft.AspNetCore.Http.DefaultHttpContext(),

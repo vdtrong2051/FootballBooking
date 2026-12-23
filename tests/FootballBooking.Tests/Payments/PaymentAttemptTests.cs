@@ -1,6 +1,6 @@
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Payments;
-using FootballBooking.Infrastructure.Payments;
+using FootballBooking.Application.Payments;
 
 namespace FootballBooking.Tests.Payments;
 
