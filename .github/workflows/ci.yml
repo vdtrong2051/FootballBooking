@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'src/**'
+              - 'tests/**'
+              - 'FootballBooking.slnx'
+              - 'NuGet.Config'
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'src/FootballBooking.Web/{Scripts,Styles,Views,Areas,ViewModels,wwwroot}/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vercel.json'
+              - 'scripts/vercel-*'
+              - '.github/workflows/ci.yml'
+
+  backend-test:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          # Throwaway database that only exists for this job.
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      FOOTBALLBOOKING_TEST_CONNECTION: Server=127.0.0.1;Port=3306;Database=football_booking_gd0_test;User=root;SslMode=Preferred
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1;Port=3306;Database=football_booking_gd0_test;User=root;SslMode=Preferred
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'NuGet.Config') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore FootballBooking.slnx
+      - run: dotnet build FootballBooking.slnx -c Release --no-restore
+      - run: dotnet test tests/FootballBooking.Tests/FootballBooking.Tests.csproj -c Release --no-build
+
+  backend-docker:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm test --if-present
+      - run: npm run build
+      - run: node scripts/vercel-output.mjs
+        env:
+          BACKEND_URL: https://backend.example
+
+  # The single check to require in branch protection: it always reports, even when jobs are skipped.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [changes, backend-test, backend-docker, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "All required jobs passed or were not needed."

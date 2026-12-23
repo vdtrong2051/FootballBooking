@@ -36,11 +36,12 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .OnDelete(DeleteBehavior.SetNull);
         builder.Navigation(booking => booking.ServiceLines).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(booking => booking.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Navigation(booking => booking.ExtraCharges).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.ToTable(table =>
         {
-            table.HasCheckConstraint("CK_Bookings_Minutes", "\"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440");
-            table.HasCheckConstraint("CK_Bookings_Amounts", "\"CourtAmount\" >= 0 AND \"ServiceAmount\" >= 0 AND \"DiscountAmount\" >= 0 AND \"TotalAmount\" >= 0 AND \"PaidAmount\" >= 0 AND \"RefundedAmount\" >= 0");
+            table.HasCheckConstraint("CK_Bookings_Minutes", "StartMinute >= 0 AND StartMinute < EndMinute AND EndMinute <= 1440");
+            table.HasCheckConstraint("CK_Bookings_Amounts", "CourtAmount >= 0 AND ServiceAmount >= 0 AND DiscountAmount >= 0 AND TotalAmount >= 0 AND PaidAmount >= 0 AND RefundedAmount >= 0");
         });
     }
 }

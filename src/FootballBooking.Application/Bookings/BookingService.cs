@@ -15,31 +15,64 @@ public sealed class BookingService(
     private const int HoldMinutes = 10;
     private readonly BookingPolicyOptions _policy = policyOptions ?? new BookingPolicyOptions();
 
-    public async Task<IReadOnlyList<BookingSlotDto>> GetAvailabilityAsync(Guid fieldId, DateOnly bookingDate, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<BookingSlotDto>> GetAvailabilityAsync(Guid fieldId, DateOnly bookingDate, CancellationToken cancellationToken = default)
+        => GetAvailabilityCoreAsync(fieldId, bookingDate, null, cancellationToken);
+
+    public Task<IReadOnlyList<BookingSlotDto>> GetAvailabilityAsync(Guid fieldId, DateOnly bookingDate, int durationMinutes, CancellationToken cancellationToken = default)
+        => GetAvailabilityCoreAsync(fieldId, bookingDate, durationMinutes, cancellationToken);
+
+    private async Task<IReadOnlyList<BookingSlotDto>> GetAvailabilityCoreAsync(Guid fieldId, DateOnly bookingDate, int? requestedDuration, CancellationToken cancellationToken)
     {
         var field = await store.GetFieldForBookingAsync(fieldId, cancellationToken);
-        if (field is null)
-        {
+        if (field is null || field.SlotStepMinutes <= 0)
             return [];
-        }
+
+        var duration = requestedDuration ?? field.MinimumBookingMinutes;
+        if (duration < field.MinimumBookingMinutes || duration > 240 || duration % field.SlotStepMinutes != 0)
+            return [];
+
+        var hour = field.OperatingHours.FirstOrDefault(item => item.DayOfWeek == (int)bookingDate.DayOfWeek);
+        if (hour is null || hour.IsClosed || hour.OpenMinute is null || hour.CloseMinute is null)
+            return [];
 
         var bookings = await store.ListBookingsForFieldDateAsync(fieldId, bookingDate, cancellationToken);
         var slots = new List<BookingSlotDto>();
-
-        var operatingHour = field.OperatingHours.FirstOrDefault(hour => hour.DayOfWeek == (int)bookingDate.DayOfWeek);
-        if (operatingHour is null || operatingHour.IsClosed || operatingHour.OpenMinute is null || operatingHour.CloseMinute is null)
+        for (var start = hour.OpenMinute.Value; start + duration <= hour.CloseMinute.Value; start += field.SlotStepMinutes)
         {
-            return slots;
-        }
-
-        for (var start = operatingHour.OpenMinute.Value; start + field.MinimumBookingMinutes <= operatingHour.CloseMinute.Value; start += field.SlotStepMinutes)
-        {
-            var end = start + field.MinimumBookingMinutes;
+            var end = start + duration;
             var errors = ValidateAvailability(field, bookings, bookingDate, start, end, allowPast: false);
             slots.Add(new BookingSlotDto(start, end, errors.Count == 0, $"{FormatMinute(start)} - {FormatMinute(end)}", errors.FirstOrDefault()));
         }
-
         return slots;
+    }
+
+    public async Task<BookingPricePreviewDto> GetBookingQuoteAsync(BookingQuoteQuery query, CancellationToken cancellationToken = default)
+    {
+        var field = await store.GetFieldForBookingAsync(query.FieldId, cancellationToken);
+        if (field is null)
+            return new BookingPricePreviewDto(false, 0, 0, 0, 0, [], ["Không tìm thấy sân cần đặt."]);
+
+        var bookings = await store.ListBookingsForFieldDateAsync(query.FieldId, query.BookingDate, cancellationToken);
+        var errors = ValidateAvailability(field, bookings, query.BookingDate, query.StartMinute, query.EndMinute, allowPast: false);
+        var price = CalculatePrice(field, query.BookingDate, query.StartMinute, query.EndMinute);
+        if (price is null)
+            errors.Add("Chưa cấu hình giá phù hợp cho khung giờ đã chọn.");
+
+        var command = new BookingCreateCommand(
+            query.FieldId, query.BookingDate, query.StartMinute, query.EndMinute,
+            "Báo giá", query.CustomerPhone ?? string.Empty, null, null,
+            BookingSource.GuestWeb, null, query.Services, query.PromotionCode);
+        var services = await BuildServiceLinesAsync(command, Guid.NewGuid(), cancellationToken);
+        errors.AddRange(services.Errors);
+        var subtotal = (price?.CourtAmount ?? 0) + services.ServiceAmount;
+        var promotion = await CalculatePromotionAsync(command, subtotal, cancellationToken);
+        errors.AddRange(promotion.Errors);
+        var total = Math.Max(0, subtotal - promotion.DiscountAmount);
+        return new BookingPricePreviewDto(
+            errors.Count == 0, price?.CourtAmount ?? 0, services.ServiceAmount,
+            promotion.DiscountAmount, total,
+            price?.Segments ?? [], errors)
+        { DepositRequiredAmount = BookingDepositPolicy.RequiredAmount(total, _policy) };
     }
 
     public async Task<PricingQuoteDto?> GetPricingQuoteAsync(Guid fieldId, DateOnly bookingDate, int startMinute, int endMinute, CancellationToken cancellationToken = default)
@@ -254,6 +287,8 @@ public sealed class BookingService(
             return BookingCommandResult.Failure(["Sân đang có thao tác đặt lịch khác. Vui lòng thử lại sau."]);
         }
 
+        // Re-read after obtaining the field/date lock: a zone may have been deactivated.
+        field = await store.GetFieldForBookingAsync(command.FieldId, cancellationToken) ?? field;
         var bookings = await store.ListBookingsForFieldDateAsync(command.FieldId, command.BookingDate, cancellationToken);
         var errors = ValidateCreateCommand(command, field, bookings);
         if (errors.Count > 0)
@@ -283,9 +318,13 @@ public sealed class BookingService(
             return BookingCommandResult.Failure(promotionResult.Errors);
         }
 
-        var status = command.Source == BookingSource.GuestWeb ? BookingStatus.PendingPayment : BookingStatus.Confirmed;
+        // All sources, including Staff/Owner, must meet the same deposit gate.
+        // Explicit exemptions require a separately audited policy (not present in GĐ5-A).
+        var status = BookingStatus.PendingPayment;
         DateTimeOffset? expiresAtUtc = status == BookingStatus.PendingPayment ? now.AddMinutes(HoldMinutes) : null;
         var bookingCode = await GenerateBookingCodeAsync(command.BookingDate, cancellationToken);
+        var effectiveNote = BuildBookingNote(command.Note, command.PreferredPaymentMethod);
+
         var booking = new Booking(
             bookingId,
             bookingCode,
@@ -297,7 +336,7 @@ public sealed class BookingService(
             command.CustomerPhone,
             NormalizePhone(command.CustomerPhone),
             command.CustomerEmail,
-            null,
+            command.CustomerUserId,
             command.CreatedByUserId,
             command.Source,
             status,
@@ -310,7 +349,7 @@ public sealed class BookingService(
             promotionResult.Promotion?.Code,
             expiresAtUtc,
             now,
-            command.Note);
+            effectiveNote);
         booking.ApplyCommercialSnapshot(serviceResult.Lines, promotionResult.Promotion?.Id, promotionResult.Promotion?.Code, serviceResult.ServiceAmount, promotionResult.DiscountAmount, now);
 
         await store.AddBookingAsync(booking, cancellationToken);
@@ -338,10 +377,25 @@ public sealed class BookingService(
     public Task<BookingDetailDto?> GetBookingByCodeAsync(string bookingCode, CancellationToken cancellationToken = default)
         => store.GetBookingDetailByCodeAsync(bookingCode.Trim(), cancellationToken);
 
+    public Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhone, CancellationToken cancellationToken = default)
+        => store.ListCustomerBookingsAsync(customerUserId, null, cancellationToken);
+
     public Task<IReadOnlyList<BookingSummaryDto>> ListAdminBookingsAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default)
         => store.ListBookingsAsync(bookingDate, fieldId, status, cancellationToken);
 
-    public async Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(DateOnly startDate, DateOnly endDateExclusive, Guid? fieldId, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(
+        DateOnly startDate,
+        DateOnly endDateExclusive,
+        Guid? fieldId,
+        CancellationToken cancellationToken = default)
+        => ListScheduleEventsAsync(startDate, endDateExclusive, fieldId, null, cancellationToken);
+
+    public async Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(
+        DateOnly startDate,
+        DateOnly endDateExclusive,
+        Guid? fieldId,
+        BookingStatus? status,
+        CancellationToken cancellationToken = default)
     {
         if (endDateExclusive <= startDate)
         {
@@ -349,6 +403,10 @@ public sealed class BookingService(
         }
 
         var bookings = await store.ListScheduleBookingsAsync(startDate, endDateExclusive, fieldId, cancellationToken);
+        bookings = status is null
+            ? bookings.Where(booking => booking.Status != BookingStatus.Cancelled && booking.Status != BookingStatus.Expired).ToArray()
+            : bookings.Where(booking => booking.Status == status.Value).ToArray();
+
         var blocks = await store.ListScheduleBlocksAsync(startDate, endDateExclusive, fieldId, cancellationToken);
         var events = new List<ScheduleEventDto>();
 
@@ -364,21 +422,28 @@ public sealed class BookingService(
             BookingLabels.ScheduleTone(booking.Status),
             $"/admin/bookings/{booking.Id}",
             false,
-            $"{BookingLabels.Status(booking.Status)} · {BookingLabels.PaymentStatus(booking.PaymentStatus)}")));
+            $"{BookingLabels.Status(booking.Status)} · {BookingLabels.PaymentStatus(booking.PaymentStatus)}",
+            booking.FieldId,
+            booking.CustomerPhone,
+            BookingLabels.PaymentStatus(booking.PaymentStatus))));
 
-        events.AddRange(blocks.Select(block => new ScheduleEventDto(
-            $"block-{block.Id}",
-            $"{block.FieldName} · Khóa sân",
-            block.BlockDate,
-            block.StartMinute,
-            block.EndMinute,
-            block.FieldName,
-            null,
-            null,
-            "neutral",
-            string.Empty,
-            true,
-            block.Reason)));
+        if (status is null)
+        {
+            events.AddRange(blocks.Select(block => new ScheduleEventDto(
+                $"block-{block.Id}",
+                $"{block.FieldName} · Khóa sân",
+                block.BlockDate,
+                block.StartMinute,
+                block.EndMinute,
+                block.FieldName,
+                null,
+                null,
+                "neutral",
+                string.Empty,
+                true,
+                block.Reason,
+                block.FieldId)));
+        }
 
         return events
             .OrderBy(scheduleEvent => scheduleEvent.EventDate)
@@ -397,8 +462,34 @@ public sealed class BookingService(
             return BookingCommandResult.Failure(["Không tìm thấy booking."]);
         }
 
-        var previousStatus = booking.Status;
+        if (targetStatus is BookingStatus.CheckedIn or BookingStatus.InProgress or BookingStatus.Completed)
+            return BookingCommandResult.Failure(["Trạng thái vận hành phải thực hiện qua IBookingOperationsService để ghi giờ và phí thực tế."]);
+
         var now = clock.UtcNow;
+        // Any transition from a hold to Confirmed must share the booking creation lock.
+        await using var confirmationLock = targetStatus == BookingStatus.Confirmed
+            ? await writeLock.TryAcquireAsync(booking.FieldId, booking.BookingDate, LockTimeout, cancellationToken)
+            : null;
+        if (targetStatus == BookingStatus.Confirmed && confirmationLock is null)
+            return BookingCommandResult.Failure(["Sân đang được xử lý. Vui lòng thử lại."]);
+        if (targetStatus == BookingStatus.Confirmed)
+        {
+            booking = await store.GetBookingForPaymentAsync(id, cancellationToken) ?? booking;
+            if (booking.ExpireIfNeeded(now))
+            {
+                await store.SaveChangesAsync(cancellationToken);
+                return BookingCommandResult.Failure(["Booking đã hết hạn giữ sân."]);
+            }
+            var conflicts = await store.ListBookingsForFieldDateAsync(booking.FieldId, booking.BookingDate, cancellationToken);
+            if (conflicts.Any(other => other.Id != booking.Id && other.BlocksAvailability(now)
+                && other.Overlaps(booking.BookingDate, booking.StartMinute, booking.EndMinute)))
+                return BookingCommandResult.Failure(["Khung giờ đã được booking khác giữ hoặc xác nhận."]);
+            var outstanding = BookingDepositPolicy.OutstandingToConfirm(booking.TotalAmount,
+                booking.PaidAmount, booking.RefundedAmount, _policy);
+            if (outstanding > 0)
+                return BookingCommandResult.Failure([$"Chưa đủ tiền cọc. Cần thu thêm {outstanding:N0} đ trước khi xác nhận."]);
+        }
+        var previousStatus = booking.Status;
         switch (targetStatus)
         {
             case BookingStatus.Confirmed:
@@ -450,15 +541,41 @@ public sealed class BookingService(
             return BookingCommandResult.Failure(["Không tìm thấy booking."]);
         }
 
-        if (booking.Status is BookingStatus.Cancelled or BookingStatus.Expired or BookingStatus.NoShow)
-        {
-            return BookingCommandResult.Failure(["Không thể ghi nhận thanh toán cho booking ở trạng thái hiện tại."]);
-        }
-
+        // Synchronize with CreateBookingAsync using the exact same MySQL named lock.
+        await using var paymentLock = await writeLock.TryAcquireAsync(
+            booking.FieldId, booking.BookingDate, LockTimeout, cancellationToken);
+        if (paymentLock is null)
+            return BookingCommandResult.Failure(["Sân đang được xử lý. Vui lòng thử lại."]);
+        booking = await store.GetBookingForPaymentAsync(command.BookingId, cancellationToken) ?? booking;
         var now = clock.UtcNow;
+        if (booking.ExpireIfNeeded(now))
+        {
+            await store.SaveChangesAsync(cancellationToken);
+            return BookingCommandResult.Failure(["Booking đã hết hạn giữ sân, không thể ghi nhận thanh toán."]);
+        }
+        if (booking.Status is BookingStatus.Cancelled or BookingStatus.Expired or BookingStatus.NoShow)
+            return BookingCommandResult.Failure(["Không thể ghi nhận thanh toán cho booking ở trạng thái hiện tại."]);
+        var netReceived = booking.PaidAmount - booking.RefundedAmount;
+        if (command.PaymentType == PaymentRecordType.Payment
+            && command.Amount > Math.Max(0, booking.TotalAmount - netReceived))
+            return BookingCommandResult.Failure(["Số tiền vượt quá công nợ còn lại của booking."]);
+        if (command.PaymentType == PaymentRecordType.Refund && command.Amount > netReceived)
+            return BookingCommandResult.Failure(["Số tiền hoàn vượt quá khoản đã thu thực tế."]);
+        if (command.PaymentType == PaymentRecordType.Payment && booking.Status == BookingStatus.PendingPayment)
+        {
+            var conflicts = await store.ListBookingsForFieldDateAsync(booking.FieldId, booking.BookingDate, cancellationToken);
+            if (conflicts.Any(other => other.Id != booking.Id && other.BlocksAvailability(now)
+                && other.Overlaps(booking.BookingDate, booking.StartMinute, booking.EndMinute)))
+                return BookingCommandResult.Failure(["Khung giờ đã được booking khác giữ hoặc xác nhận."]);
+        }
+        if (!string.IsNullOrWhiteSpace(command.TransactionCode)
+            && await store.SuccessfulPaymentReferenceExistsAsync(command.TransactionCode.Trim(), cancellationToken))
+            return BookingCommandResult.Failure(["Mã giao dịch này đã được ghi nhận."]);
         var payment = booking.RecordPayment(command.PaymentType, command.Method, command.Amount, PaymentRecordStatus.Succeeded, command.TransactionCode, command.Note, command.RecordedByUserId, now);
         await store.AddPaymentAsync(payment, cancellationToken);
-        if (command.PaymentType == PaymentRecordType.Payment && booking.Status == BookingStatus.PendingPayment)
+        if (command.PaymentType == PaymentRecordType.Payment && booking.Status == BookingStatus.PendingPayment
+            && BookingDepositPolicy.OutstandingToConfirm(booking.TotalAmount,
+                booking.PaidAmount, booking.RefundedAmount, _policy) == 0)
         {
             booking.Confirm(now);
         }
@@ -520,6 +637,24 @@ public sealed class BookingService(
         booking.Cancel(now, string.IsNullOrWhiteSpace(command.Reason) ? "Khách tự hủy qua tra cứu booking" : command.Reason, CalculateCancellationFee(booking));
         await store.SaveChangesAsync(cancellationToken);
         return BookingCommandResult.Success(booking.BookingCode, booking.Id);
+    }
+
+    private static string? BuildBookingNote(string? note, PaymentMethod? preferredPaymentMethod)
+    {
+        if (preferredPaymentMethod is null)
+        {
+            return note;
+        }
+
+        var methodLabel = $"Hình thức TT: {BookingLabels.PaymentMethod(preferredPaymentMethod.Value)}";
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return methodLabel;
+        }
+
+        return note.Contains(methodLabel, StringComparison.OrdinalIgnoreCase)
+            ? note
+            : $"{note.Trim()} | {methodLabel}";
     }
 
     private List<string> ValidateCreateCommand(BookingCreateCommand command, Field field, IReadOnlyList<Booking> bookings)
@@ -679,9 +814,9 @@ public sealed class BookingService(
     private List<string> ValidateAvailability(Field field, IReadOnlyList<Booking> bookings, DateOnly bookingDate, int startMinute, int endMinute, bool allowPast)
     {
         var errors = new List<string>();
-        if (field.Status != FieldStatus.Active)
+        if (field.Status != FieldStatus.Active || field.Zone is { IsActive: false })
         {
-            errors.Add("Sân hiện không nhận đặt lịch.");
+            errors.Add("Sân hoặc phân khu hiện không nhận đặt lịch.");
         }
 
         if (!IsValidInterval(startMinute, endMinute))

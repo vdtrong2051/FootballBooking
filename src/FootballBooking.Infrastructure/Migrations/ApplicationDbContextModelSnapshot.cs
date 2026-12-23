@@ -15,112 +15,262 @@ namespace FootballBooking.Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+            modelBuilder
+                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("Relational:MaxIdentifierLength", 64);
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingRescheduleHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("ViaGuestOtp")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateOnly>("OldDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("OldStartMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OldEndMinute")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("NewDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("NewStartMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NewEndMinute")
+                        .HasColumnType("int");
+
+                    b.Property<long>("OldCourtAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("NewCourtAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OldTotalAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("NewTotalAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetime");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "CreatedAtUtc");
+
+                    b.ToTable("BookingRescheduleHistory");
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.RecurringBookingSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CustomerUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("FieldId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateOnly>("FirstDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Weeks")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetime");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerUserId", "CreatedAtUtc");
+
+                    b.HasIndex("FieldId");
+
+                    b.ToTable("RecurringBookingSeries");
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.RecurringBookingOccurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateOnly>("BookingDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetime");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeriesId", "BookingDate").IsUnique();
+
+                    b.HasIndex("BookingId").IsUnique();
+
+                    b.ToTable("RecurringBookingOccurrences");
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.GuestBookingOtpChallenge", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("PhoneNormalized")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("ProtectedCode")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("datetime");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetime");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.HasKey("BookingId");
+
+                    b.ToTable("GuestBookingOtpChallenges");
+                });
 
             modelBuilder.Entity("FootballBooking.Domain.Bookings.Booking", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("BookingCode")
                         .IsRequired()
                         .HasMaxLength(32)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(32)");
 
                     b.Property<DateOnly>("BookingDate")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("date");
 
                     b.Property<long>("CancellationFeeAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.Property<DateTimeOffset?>("CancelledAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<long>("CourtAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<Guid?>("CreatedByUserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("CustomerEmail")
                         .HasMaxLength(180)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(180)");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(120)");
 
                     b.Property<string>("CustomerPhone")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<string>("CustomerPhoneNormalized")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<Guid?>("CustomerUserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<long>("DiscountAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<int>("EndMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("ExpiresAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<Guid>("FieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.Property<long>("PaidAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<int>("PaymentStatus")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("PromoCodeId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("PromoCodeSnapshot")
                         .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<long>("RefundedAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<long>("ServiceAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Source")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<int>("StartMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<int>("Status")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<long>("TotalAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.HasKey("Id");
 
@@ -135,53 +285,100 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("Bookings", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Bookings_Amounts", "\"CourtAmount\" >= 0 AND \"ServiceAmount\" >= 0 AND \"DiscountAmount\" >= 0 AND \"TotalAmount\" >= 0 AND \"PaidAmount\" >= 0 AND \"RefundedAmount\" >= 0");
+                            t.HasCheckConstraint("CK_Bookings_Amounts", "CourtAmount >= 0 AND ServiceAmount >= 0 AND DiscountAmount >= 0 AND TotalAmount >= 0 AND PaidAmount >= 0 AND RefundedAmount >= 0");
 
-                            t.HasCheckConstraint("CK_Bookings_Minutes", "\"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440");
+                            t.HasCheckConstraint("CK_Bookings_Minutes", "StartMinute >= 0 AND StartMinute < EndMinute AND EndMinute <= 1440");
                         });
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingSession", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("char(36)");
+                    b.Property<Guid>("BookingId").HasColumnType("char(36)");
+                    b.Property<int>("OriginalEndMinute").HasColumnType("int");
+                    b.Property<int>("EffectiveEndMinute").HasColumnType("int");
+                    b.Property<DateTimeOffset>("CheckedInAtUtc").HasColumnType("datetime");
+                    b.Property<Guid>("CheckedInByUserId").HasColumnType("char(36)");
+                    b.Property<string>("CheckedInByName").IsRequired().HasMaxLength(120).HasColumnType("varchar(120)");
+                    b.Property<string>("CheckedInByRole").IsRequired().HasMaxLength(16).HasColumnType("varchar(16)");
+                    b.Property<DateTimeOffset?>("StartedAtUtc").HasColumnType("datetime");
+                    b.Property<Guid?>("StartedByUserId").HasColumnType("char(36)");
+                    b.Property<string>("StartedByName").HasMaxLength(120).HasColumnType("varchar(120)");
+                    b.Property<string>("StartedByRole").HasMaxLength(16).HasColumnType("varchar(16)");
+                    b.Property<DateTimeOffset?>("EndedAtUtc").HasColumnType("datetime");
+                    b.Property<Guid?>("EndedByUserId").HasColumnType("char(36)");
+                    b.Property<string>("EndedByName").HasMaxLength(120).HasColumnType("varchar(120)");
+                    b.Property<string>("EndedByRole").HasMaxLength(16).HasColumnType("varchar(16)");
+                    b.Property<long>("OvertimeRatePerHour").HasColumnType("bigint");
+                    b.Property<int>("GraceMinutes").HasColumnType("int");
+                    b.Property<int>("BillingStepMinutes").HasColumnType("int");
+                    b.Property<int>("OvertimeMinutes").HasColumnType("int");
+                    b.Property<int>("BilledOvertimeMinutes").HasColumnType("int");
+                    b.Property<long>("OvertimeAmount").HasColumnType("bigint");
+                    b.HasKey("Id");
+                    b.HasIndex("BookingId").IsUnique();
+                    b.ToTable("BookingSessions");
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingExtraCharge", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("char(36)");
+                    b.Property<Guid>("BookingId").HasColumnType("char(36)");
+                    b.Property<int>("Kind").HasColumnType("int");
+                    b.Property<int>("FromMinute").HasColumnType("int");
+                    b.Property<int>("ToMinute").HasColumnType("int");
+                    b.Property<int>("BilledMinutes").HasColumnType("int");
+                    b.Property<long>("RatePerHour").HasColumnType("bigint");
+                    b.Property<long>("Amount").HasColumnType("bigint");
+                    b.Property<string>("Note").IsRequired().HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<Guid>("ActorUserId").HasColumnType("char(36)");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("datetime");
+                    b.HasKey("Id");
+                    b.HasIndex("BookingId", "Kind");
+                    b.ToTable("BookingExtraCharges");
                 });
 
             modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingServiceLine", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid?>("AddedByUserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid>("BookingId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<long>("LineTotal")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Quantity")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("ServiceCodeSnapshot")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<Guid?>("ServiceId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("ServiceNameSnapshot")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(120)");
 
                     b.Property<string>("UnitNameSnapshot")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<long>("UnitPrice")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
@@ -191,9 +388,9 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("BookingServices", null, t =>
                         {
-                            t.HasCheckConstraint("CK_BookingServices_Amounts", "\"UnitPrice\" >= 0 AND \"LineTotal\" >= 0");
+                            t.HasCheckConstraint("CK_BookingServices_Amounts", "UnitPrice >= 0 AND LineTotal >= 0");
 
-                            t.HasCheckConstraint("CK_BookingServices_Quantity", "\"Quantity\" > 0");
+                            t.HasCheckConstraint("CK_BookingServices_Quantity", "Quantity > 0");
                         });
                 });
 
@@ -201,43 +398,43 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<long>("Amount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("BookingId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("EvidencePath")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("Method")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("PaymentType")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("ProcessedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<Guid?>("RecordedByUserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int>("Status")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("TransactionCode")
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(100)");
 
                     b.HasKey("Id");
 
@@ -249,67 +446,93 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("Payments", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Payments_Amount", "\"Amount\" > 0");
+                            t.HasCheckConstraint("CK_Payments_Amount", "Amount > 0");
                         });
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Payments.PaymentAttempt", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("char(36)");
+                    b.Property<Guid>("BookingId").HasColumnType("char(36)");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("datetime");
+                    b.Property<DateTimeOffset>("ExpiresAtUtc").HasColumnType("datetime");
+                    b.Property<string>("ExternalReference").HasMaxLength(100).HasColumnType("varchar(100)");
+                    b.Property<int>("Method").HasColumnType("int");
+                    b.Property<string>("Note").HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<DateTimeOffset?>("ProcessedAtUtc").HasColumnType("datetime");
+                    b.Property<long?>("ReportedAmount").HasColumnType("bigint");
+                    b.Property<string>("RequestCode").IsRequired().HasMaxLength(64).HasColumnType("varchar(64)");
+                    b.Property<int>("Status").HasColumnType("int");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("datetime");
+                    b.Property<Guid?>("VerifiedByUserId").HasColumnType("char(36)");
+                    b.Property<long>("Amount").HasColumnType("bigint");
+                    b.HasKey("Id");
+                    b.HasIndex("BookingId", "Status");
+                    b.HasIndex("CreatedAtUtc");
+                    b.HasIndex("ExternalReference").IsUnique();
+                    b.HasIndex("RequestCode").IsUnique();
+                    b.ToTable("PaymentAttempts");
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithMany().HasForeignKey("BookingId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("FootballBooking.Domain.Bookings.PromoCode", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int?>("ApplicableEndMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("ApplicableFieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int?>("ApplicableStartMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<int>("DiscountType")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<long>("DiscountValue")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset>("EndsAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<long?>("MaximumDiscountAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<long>("MinimumOrderAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(150)");
 
                     b.Property<int?>("PerPhoneUsageLimit")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("StartsAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<int?>("TotalUsageLimit")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.HasKey("Id");
 
@@ -320,9 +543,9 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("PromoCodes", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PromoCodes_Amounts", "\"MinimumOrderAmount\" >= 0 AND (\"MaximumDiscountAmount\" IS NULL OR \"MaximumDiscountAmount\" >= 0)");
+                            t.HasCheckConstraint("CK_PromoCodes_Amounts", "MinimumOrderAmount >= 0 AND (MaximumDiscountAmount IS NULL OR MaximumDiscountAmount >= 0)");
 
-                            t.HasCheckConstraint("CK_PromoCodes_DiscountValue", "\"DiscountValue\" > 0");
+                            t.HasCheckConstraint("CK_PromoCodes_DiscountValue", "DiscountValue > 0");
                         });
                 });
 
@@ -330,24 +553,24 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid>("BookingId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("CustomerPhoneNormalized")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<long>("DiscountAmount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("PromoCodeId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
@@ -358,7 +581,7 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("PromoCodeUsages", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PromoCodeUsages_DiscountAmount", "\"DiscountAmount\" >= 0");
+                            t.HasCheckConstraint("CK_PromoCodeUsages_DiscountAmount", "DiscountAmount >= 0");
                         });
                 });
 
@@ -366,47 +589,47 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int?>("AvailableQuantity")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(1000)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsQuantityTracked")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(120)");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("UnitName")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<long>("UnitPrice")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.HasKey("Id");
 
@@ -417,9 +640,9 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("Services", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Services_AvailableQuantity", "\"AvailableQuantity\" IS NULL OR \"AvailableQuantity\" >= 0");
+                            t.HasCheckConstraint("CK_Services_AvailableQuantity", "AvailableQuantity IS NULL OR AvailableQuantity >= 0");
 
-                            t.HasCheckConstraint("CK_Services_UnitPrice", "\"UnitPrice\" >= 0");
+                            t.HasCheckConstraint("CK_Services_UnitPrice", "UnitPrice >= 0");
                         });
                 });
 
@@ -427,56 +650,59 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Address")
                         .HasMaxLength(300)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(300)");
 
                     b.Property<string>("AmenitiesJson")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("json");
 
                     b.Property<int?>("Capacity")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(30)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(2000)");
 
                     b.Property<string>("FieldType")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(50)");
 
                     b.Property<int>("MinimumBookingMinutes")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(120)");
 
                     b.Property<int>("SlotStepMinutes")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ZoneId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(160)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(160)");
 
                     b.Property<int>("Status")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.HasKey("Id");
 
@@ -486,45 +712,62 @@ namespace FootballBooking.Infrastructure.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
+                    b.HasIndex("ZoneId");
+
                     b.ToTable("Fields", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Fields_MinimumBookingMinutes_Positive", "\"MinimumBookingMinutes\" > 0");
+                            t.HasCheckConstraint("CK_Fields_MinimumBookingMinutes_Positive", "MinimumBookingMinutes > 0");
 
-                            t.HasCheckConstraint("CK_Fields_SlotStepMinutes_Positive", "\"SlotStepMinutes\" > 0");
+                            t.HasCheckConstraint("CK_Fields_SlotStepMinutes_Positive", "SlotStepMinutes > 0");
                         });
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Fields.FieldZone", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("char(36)");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(20).HasColumnType("varchar(20)");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("varchar(100)");
+                    b.Property<string>("Description").HasMaxLength(500).HasColumnType("varchar(500)");
+                    b.Property<int>("SortOrder").HasColumnType("int");
+                    b.Property<bool>("IsActive").HasColumnType("tinyint(1)");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("datetime");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("datetime");
+                    b.HasKey("Id");
+                    b.HasIndex("Code").IsUnique();
+                    b.ToTable("FieldZones");
                 });
 
             modelBuilder.Entity("FootballBooking.Domain.Fields.FieldBlock", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<DateOnly>("BlockDate")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("date");
 
                     b.Property<int>("BlockType")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int>("EndMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<Guid>("FieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.Property<int>("StartMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -532,7 +775,7 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("FieldBlocks", null, t =>
                         {
-                            t.HasCheckConstraint("CK_FieldBlocks_Minutes", "\"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440");
+                            t.HasCheckConstraint("CK_FieldBlocks_Minutes", "StartMinute >= 0 AND StartMinute < EndMinute AND EndMinute <= 1440");
                         });
                 });
 
@@ -540,28 +783,28 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("AltText")
                         .HasMaxLength(200)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(200)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<Guid>("FieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<bool>("IsCover")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<int>("SortOrder")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("StoragePath")
                         .IsRequired()
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(500)");
 
                     b.HasKey("Id");
 
@@ -574,22 +817,22 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int?>("CloseMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<int>("DayOfWeek")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<Guid>("FieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<bool>("IsClosed")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<int?>("OpenMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -598,9 +841,9 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("FieldOperatingHours", null, t =>
                         {
-                            t.HasCheckConstraint("CK_FieldOperatingHours_DayOfWeek", "\"DayOfWeek\" >= 0 AND \"DayOfWeek\" <= 6");
+                            t.HasCheckConstraint("CK_FieldOperatingHours_DayOfWeek", "DayOfWeek >= 0 AND DayOfWeek <= 6");
 
-                            t.HasCheckConstraint("CK_FieldOperatingHours_Minutes", "\"IsClosed\" = 1 OR (\"OpenMinute\" IS NOT NULL AND \"CloseMinute\" IS NOT NULL AND \"OpenMinute\" >= 0 AND \"OpenMinute\" < \"CloseMinute\" AND \"CloseMinute\" <= 1440)");
+                            t.HasCheckConstraint("CK_FieldOperatingHours_Minutes", "IsClosed = 1 OR (OpenMinute IS NOT NULL AND CloseMinute IS NOT NULL AND OpenMinute >= 0 AND OpenMinute < CloseMinute AND CloseMinute <= 1440)");
                         });
                 });
 
@@ -608,51 +851,51 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<int?>("DayOfWeek")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateOnly>("EffectiveFrom")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("date");
 
                     b.Property<DateOnly?>("EffectiveTo")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("date");
 
                     b.Property<int>("EndMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<Guid>("FieldId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(150)");
 
                     b.Property<long>("PricePerHour")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("bigint");
 
                     b.Property<int>("Priority")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<int>("RuleType")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateOnly?>("SpecificDate")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("date");
 
                     b.Property<int>("StartMinute")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.HasKey("Id");
 
@@ -664,11 +907,11 @@ namespace FootballBooking.Infrastructure.Migrations
 
                     b.ToTable("PricingRules", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PricingRules_EffectiveTo", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" >= \"EffectiveFrom\"");
+                            t.HasCheckConstraint("CK_PricingRules_EffectiveTo", "EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom");
 
-                            t.HasCheckConstraint("CK_PricingRules_Minutes", "\"StartMinute\" >= 0 AND \"StartMinute\" < \"EndMinute\" AND \"EndMinute\" <= 1440");
+                            t.HasCheckConstraint("CK_PricingRules_Minutes", "StartMinute >= 0 AND StartMinute < EndMinute AND EndMinute <= 1440");
 
-                            t.HasCheckConstraint("CK_PricingRules_Price", "\"PricePerHour\" >= 0");
+                            t.HasCheckConstraint("CK_PricingRules_Price", "PricePerHour >= 0");
                         });
                 });
 
@@ -676,71 +919,84 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<int>("AccessFailedCount")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<int>("AccountStatus")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
+
+                    b.Property<long>("BaseSalary")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("CommissionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<long>("HourlyRate")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset?>("LastLoginAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.Property<string>("PasswordHash")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<string>("PhoneNumber")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("SecurityStamp")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("StandardHoursPerMonth")
+                        .HasColumnType("int");
 
                     b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("datetime");
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.HasKey("Id");
 
@@ -758,19 +1014,19 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<string>("Name")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.Property<string>("NormalizedName")
                         .HasMaxLength(256)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(256)");
 
                     b.HasKey("Id");
 
@@ -785,16 +1041,16 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimType")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<string>("ClaimValue")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<Guid>("RoleId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
@@ -807,16 +1063,16 @@ namespace FootballBooking.Infrastructure.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("int");
 
                     b.Property<string>("ClaimType")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<string>("ClaimValue")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
@@ -828,16 +1084,16 @@ namespace FootballBooking.Infrastructure.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
                     b.Property<string>("LoginProvider")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("ProviderKey")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("ProviderDisplayName")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
@@ -849,10 +1105,10 @@ namespace FootballBooking.Infrastructure.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<Guid>("RoleId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.HasKey("UserId", "RoleId");
 
@@ -864,16 +1120,16 @@ namespace FootballBooking.Infrastructure.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
                     b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("LoginProvider")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("Name")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("varchar(255)");
 
                     b.Property<string>("Value")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("longtext");
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
@@ -896,6 +1152,64 @@ namespace FootballBooking.Infrastructure.Migrations
                     b.Navigation("Field");
 
                     b.Navigation("PromoCode");
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingSession", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithOne("Session")
+                        .HasForeignKey("FootballBooking.Domain.Bookings.BookingSession", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingExtraCharge", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithMany("ExtraCharges")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingRescheduleHistory", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.RecurringBookingSeries", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Fields.Field", null)
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.RecurringBookingOccurrence", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("FootballBooking.Domain.Bookings.RecurringBookingSeries", null)
+                        .WithMany()
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootballBooking.Domain.Bookings.GuestBookingOtpChallenge", b =>
+                {
+                    b.HasOne("FootballBooking.Domain.Bookings.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FootballBooking.Domain.Bookings.BookingServiceLine", b =>
@@ -1043,13 +1357,20 @@ namespace FootballBooking.Infrastructure.Migrations
 
             modelBuilder.Entity("FootballBooking.Domain.Bookings.Booking", b =>
                 {
+                    b.Navigation("ExtraCharges");
+
                     b.Navigation("Payments");
 
                     b.Navigation("ServiceLines");
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("FootballBooking.Domain.Fields.Field", b =>
                 {
+                    b.HasOne("FootballBooking.Domain.Fields.FieldZone", "Zone")
+                        .WithMany().HasForeignKey("ZoneId").OnDelete(DeleteBehavior.Restrict);
+                    b.Navigation("Zone");
                     b.Navigation("Blocks");
 
                     b.Navigation("Images");

@@ -1,4 +1,4 @@
-﻿import { Calendar } from "@fullcalendar/core";
+import { Calendar } from "@fullcalendar/core";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -16,26 +16,42 @@ const vietnameseButtons = {
 
 if (calendarElement) {
   const eventsUrl = calendarElement.dataset.eventsUrl;
+  const createUrl = calendarElement.dataset.createUrl || "/admin/bookings/create";
   const fieldId = calendarElement.dataset.fieldId;
+  const status = calendarElement.dataset.status;
   const initialDate = calendarElement.dataset.initialDate;
+  const calendarError = document.getElementById("fb4c-calendar-error");
+  let compactView = window.matchMedia("(max-width: 767px)").matches;
 
   const calendar = new Calendar(calendarElement, {
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
-    initialView: window.matchMedia("(max-width: 640px)").matches ? "timeGridDay" : "timeGridWeek",
+    initialView: compactView ? "timeGridDay" : "timeGridWeek",
     initialDate,
     locale: viLocale,
     firstDay: 1,
     nowIndicator: true,
+    selectable: true,
     allDaySlot: false,
     slotMinTime: "06:00:00",
     slotMaxTime: "23:30:00",
     slotDuration: "00:30:00",
     height: "auto",
     expandRows: true,
+    windowResize: () => {
+      const small = window.matchMedia("(max-width: 767px)").matches;
+      if (small === compactView) return;
+      compactView = small;
+      calendar.setOption("headerToolbar", {
+        left: "prev,next today",
+        center: "title",
+        right: small ? "timeGridDay,dayGridMonth" : "dayGridMonth,timeGridWeek,timeGridDay",
+      });
+      calendar.changeView(small ? "timeGridDay" : "timeGridWeek");
+    },
     headerToolbar: {
       left: "prev,next today",
       center: "title",
-      right: "dayGridMonth,timeGridWeek,timeGridDay",
+      right: compactView ? "timeGridDay,dayGridMonth" : "dayGridMonth,timeGridWeek,timeGridDay",
     },
     buttonText: vietnameseButtons,
     events: (info, successCallback, failureCallback) => {
@@ -44,6 +60,9 @@ if (calendarElement) {
       url.searchParams.set("end", info.endStr);
       if (fieldId) {
         url.searchParams.set("fieldId", fieldId);
+      }
+      if (status) {
+        url.searchParams.set("status", status);
       }
 
       fetch(url, { headers: { Accept: "application/json" } })
@@ -54,11 +73,35 @@ if (calendarElement) {
 
           return response.json();
         })
-        .then(successCallback)
+        .then((events) => {
+          if (calendarError) {
+            calendarError.hidden = true;
+            calendarError.textContent = "";
+          }
+          successCallback(events);
+        })
         .catch((error) => {
-          calendarElement.innerHTML = `<div class="rounded-ui border border-red-200 bg-red-50 p-4 text-sm text-red-800">${error.message}</div>`;
+          // Keep FullCalendar mounted: display a separate accessible error instead.
+          if (calendarError) {
+            calendarError.textContent = error.message;
+            calendarError.hidden = false;
+          }
           failureCallback(error);
         });
+    },
+    dateClick: (info) => {
+      const clickedDate = info.date;
+      const yyyyMmDd = `${clickedDate.getFullYear()}-${String(clickedDate.getMonth() + 1).padStart(2, "0")}-${String(clickedDate.getDate()).padStart(2, "0")}`;
+      const startMinute = clickedDate.getHours() * 60 + clickedDate.getMinutes();
+      const targetUrl = new URL(createUrl, window.location.origin);
+      if (fieldId) {
+        targetUrl.searchParams.set("fieldId", fieldId);
+      }
+      targetUrl.searchParams.set("date", yyyyMmDd);
+      if (startMinute >= 360 && startMinute <= 1350) {
+        targetUrl.searchParams.set("startMinute", String(startMinute));
+      }
+      window.location.assign(targetUrl.toString());
     },
     eventClick: (info) => {
       if (info.event.url) {
@@ -67,9 +110,16 @@ if (calendarElement) {
       }
     },
     eventDidMount: (info) => {
-      const description = info.event.extendedProps.description;
-      if (description) {
-        info.el.setAttribute("title", description);
+      const props = info.event.extendedProps;
+      const details = [
+        props.description,
+        props.customerPhone ? `SĐT: ${props.customerPhone}` : null,
+        props.paymentStatusLabel ? `TT: ${props.paymentStatusLabel}` : null,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+      if (details) {
+        info.el.setAttribute("title", details);
       }
     },
   });

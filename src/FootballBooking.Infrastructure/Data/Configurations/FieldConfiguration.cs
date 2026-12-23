@@ -17,8 +17,14 @@ public sealed class FieldConfiguration : IEntityTypeConfiguration<Field>
         builder.Property(field => field.FieldType).HasMaxLength(50).IsRequired();
         builder.Property(field => field.Description).HasMaxLength(2000);
         builder.Property(field => field.Address).HasMaxLength(300);
+        builder.Property(field => field.AmenitiesJson).HasColumnType("json");
         builder.Property(field => field.Status).HasConversion<int>().IsRequired();
 
+        builder.HasOne(field => field.Zone)
+            .WithMany()
+            .HasForeignKey(field => field.ZoneId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(field => field.ZoneId);
         builder.HasIndex(field => field.Code).IsUnique();
         builder.HasIndex(field => field.Slug).IsUnique();
 
@@ -49,8 +55,8 @@ public sealed class FieldConfiguration : IEntityTypeConfiguration<Field>
 
         builder.ToTable(table =>
         {
-            table.HasCheckConstraint("CK_Fields_MinimumBookingMinutes_Positive", "\"MinimumBookingMinutes\" > 0");
-            table.HasCheckConstraint("CK_Fields_SlotStepMinutes_Positive", "\"SlotStepMinutes\" > 0");
+            table.HasCheckConstraint("CK_Fields_MinimumBookingMinutes_Positive", "MinimumBookingMinutes > 0");
+            table.HasCheckConstraint("CK_Fields_SlotStepMinutes_Positive", "SlotStepMinutes > 0");
         });
     }
 }

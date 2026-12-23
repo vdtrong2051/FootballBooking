@@ -1,32 +1,43 @@
-using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Payments;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
+using FootballBooking.Application.Reports;
+using FootballBooking.Application.Staff;
 using FootballBooking.Infrastructure.Bookings;
 using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Fields;
 using FootballBooking.Infrastructure.Identity;
+using FootballBooking.Infrastructure.Payments;
 using FootballBooking.Infrastructure.Reports;
 using FootballBooking.Infrastructure.SeedData;
+using FootballBooking.Infrastructure.Staff;
 using FootballBooking.Infrastructure.Time;
-using FootballBooking.Application.Reports;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace FootballBooking.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, string? contentRootPath = null)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Data Source=App_Data/football-booking.db";
-        connectionString = ResolveSqliteConnectionString(connectionString, contentRootPath);
+        var databaseOptions = configuration
+            .GetSection(DatabaseOptions.SectionName)
+            .Get<DatabaseOptions>() ?? new DatabaseOptions();
+        var connectionString = MySqlDatabaseConfiguration.GetConnectionString(configuration);
 
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlite(connectionString));
+        var dbOptionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
+        MySqlDatabaseConfiguration.Configure(dbOptionsBuilder, connectionString, databaseOptions);
+        services.AddSingleton(dbOptionsBuilder.Options);
+        services.AddSingleton<DbContextOptions>(sp => sp.GetRequiredService<DbContextOptions<ApplicationDbContext>>());
+        services.AddDbContext<ApplicationDbContext>();
 
         services
             .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
@@ -40,60 +51,32 @@ public static class DependencyInjection
         services.Configure<DevelopmentOwnerOptions>(configuration.GetSection("SeedOwner"));
         services.Configure<DevelopmentInternalUsersOptions>(configuration.GetSection("SeedInternalUsers"));
         services.AddScoped<IdentitySeeder>();
+        services.AddHostedService<OwnerBootstrapService>();
+
         services.AddSingleton<ISystemClock, SystemClock>();
+        services.AddSingleton<IBookingWriteLock>(_ => new MySqlBookingWriteLock(connectionString));
+        services.AddHttpClient<IPhoneSmsSender, PhoneSmsSender>();
+        services.AddScoped<PhoneOtpService>();
+        services.AddScoped<PhoneChangeOtpService>();
+
         services.AddScoped<IFieldStore, EfFieldStore>();
-        services.AddScoped<IFieldService, FieldService>();
+        services.AddScoped<IFieldZoneStore, EfFieldZoneStore>();
         services.AddScoped<IBookingStore, EfBookingStore>();
+        services.AddScoped<ICustomerBookingStore, EfCustomerBookingStore>();
+        services.AddScoped<GuestBookingOtpService>();
+        services.AddScoped<IBookingOperationsStore, EfBookingOperationsStore>();
+        services.Configure<PaymentOptions>(configuration.GetSection(PaymentOptions.SectionName));
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<PaymentOptions>>().Value);
+        services.AddSingleton(sp => new PaymentEnvironment(sp.GetRequiredService<IHostEnvironment>().IsDevelopment()));
+        services.AddScoped<IPaymentAttemptStore, EfPaymentAttemptStore>();
+        services.AddScoped<ICustomerPaymentHistory, EfCustomerPaymentHistory>();
+        services.AddScoped<IStaffActivityStore, EfStaffActivityStore>();
         services.AddScoped<IReportStore, EfReportStore>();
-        services.AddScoped<IReportService, ReportService>();
-        services.AddScoped<IBookingService>(provider =>
-        {
-            var policy = new BookingPolicyOptions();
-            if (int.TryParse(configuration["BookingPolicy:PublicCancellationHoursBeforeStart"], out var hours))
-            {
-                policy.PublicCancellationHoursBeforeStart = hours;
-            }
 
-            if (int.TryParse(configuration["BookingPolicy:LateCancellationFeePercent"], out var feePercent))
-            {
-                policy.LateCancellationFeePercent = feePercent;
-            }
-
-            if (int.TryParse(configuration["BookingPolicy:NoShowGraceMinutes"], out var noShowGraceMinutes))
-            {
-                policy.NoShowGraceMinutes = noShowGraceMinutes;
-            }
-
-            return new BookingService(
-                provider.GetRequiredService<IBookingStore>(),
-                provider.GetRequiredService<IBookingWriteLock>(),
-                provider.GetRequiredService<ISystemClock>(),
-                policy);
-        });
-        services.AddSingleton<IBookingWriteLock, BookingWriteLock>();
         services.AddScoped<DevelopmentFieldSeeder>();
         services.AddScoped<DevelopmentCommerceSeeder>();
         services.AddScoped<DevelopmentOperationsSeeder>();
 
         return services;
-    }
-
-    private static string ResolveSqliteConnectionString(string connectionString, string? contentRootPath)
-    {
-        if (string.IsNullOrWhiteSpace(contentRootPath))
-        {
-            return connectionString;
-        }
-
-        var builder = new SqliteConnectionStringBuilder(connectionString);
-        if (string.IsNullOrWhiteSpace(builder.DataSource)
-            || Path.IsPathRooted(builder.DataSource)
-            || builder.DataSource.Equals(":memory:", StringComparison.OrdinalIgnoreCase))
-        {
-            return connectionString;
-        }
-
-        builder.DataSource = Path.GetFullPath(Path.Combine(contentRootPath, builder.DataSource));
-        return builder.ToString();
     }
 }

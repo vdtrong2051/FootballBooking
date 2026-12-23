@@ -102,13 +102,29 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
         return bookings.Select(ToSummaryDto).ToArray();
     }
 
+    public async Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhoneNormalized, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Bookings
+            .AsNoTracking()
+            .Include(booking => booking.Field)
+            .Where(booking => booking.CustomerUserId == customerUserId);
+
+        var bookings = await query
+            .OrderByDescending(booking => booking.BookingDate)
+            .ThenByDescending(booking => booking.StartMinute)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return bookings.Select(ToSummaryDto).ToArray();
+    }
+
     public async Task<IReadOnlyList<BookingSummaryDto>> ListScheduleBookingsAsync(DateOnly startDate, DateOnly endDateExclusive, Guid? fieldId, CancellationToken cancellationToken)
     {
         var query = dbContext.Bookings
             .AsNoTracking()
             .Include(booking => booking.Field)
             .Where(booking => booking.BookingDate >= startDate && booking.BookingDate < endDateExclusive)
-            .Where(booking => booking.Status != BookingStatus.Cancelled && booking.Status != BookingStatus.Expired)
+            .Where(booking => booking.Status != BookingStatus.Expired)
             .AsQueryable();
 
         if (fieldId is not null)
@@ -190,11 +206,16 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
     public Task<bool> BookingCodeExistsAsync(string bookingCode, CancellationToken cancellationToken)
         => dbContext.Bookings.AnyAsync(booking => booking.BookingCode == bookingCode, cancellationToken);
 
+    public Task<bool> SuccessfulPaymentReferenceExistsAsync(string transactionCode, CancellationToken cancellationToken)
+        => dbContext.Payments.AnyAsync(payment => payment.TransactionCode == transactionCode
+            && payment.Status == PaymentRecordStatus.Succeeded, cancellationToken);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
         => dbContext.SaveChangesAsync(cancellationToken);
 
     private IQueryable<Field> QueryField()
         => dbContext.Fields
+            .Include(field => field.Zone)
             .Include(field => field.OperatingHours)
             .Include(field => field.Blocks)
             .Include(field => field.PricingRules);
@@ -205,7 +226,10 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
             .Include(booking => booking.Field)
             .ThenInclude(field => field.PricingRules)
             .Include(booking => booking.ServiceLines)
-            .Include(booking => booking.Payments);
+            .Include(booking => booking.Payments)
+            .Include(booking => booking.Session)
+            .Include(booking => booking.ExtraCharges)
+            .AsSplitQuery();
 
     private static BookingSummaryDto ToSummaryDto(Booking booking)
         => new(
@@ -220,7 +244,8 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
             booking.Status,
             booking.PaymentStatus,
             booking.TotalAmount,
-            booking.CreatedAtUtc);
+            booking.CreatedAtUtc,
+            booking.FieldId);
 
     private static BookingDetailDto ToDetailDto(Booking booking)
         => new(
@@ -258,5 +283,20 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
             booking.Payments
                 .OrderByDescending(payment => payment.CreatedAtUtc)
                 .Select(payment => new PaymentRecordDto(payment.Id, payment.PaymentType, payment.Method, payment.Amount, payment.Status, payment.TransactionCode, payment.Note, payment.ProcessedAtUtc, payment.CreatedAtUtc))
+                .ToArray(),
+            booking.CustomerUserId,
+            booking.Session is null ? null : new BookingSessionDto(
+                booking.Session.OriginalEndMinute, booking.Session.EffectiveEndMinute,
+                booking.Session.CheckedInAtUtc, booking.Session.CheckedInByName,
+                booking.Session.CheckedInByRole, booking.Session.StartedAtUtc,
+                booking.Session.StartedByName, booking.Session.StartedByRole,
+                booking.Session.EndedAtUtc, booking.Session.EndedByName,
+                booking.Session.EndedByRole, booking.Session.OvertimeMinutes,
+                booking.Session.BilledOvertimeMinutes, booking.Session.OvertimeAmount,
+                booking.Session.OvertimeRatePerHour, booking.Session.GraceMinutes,
+                booking.Session.BillingStepMinutes),
+            booking.ExtraCharges.OrderBy(x => x.CreatedAtUtc)
+                .Select(x => new BookingExtraChargeDto(x.Id, x.Kind, x.FromMinute,
+                    x.ToMinute, x.BilledMinutes, x.Amount, x.Note, x.CreatedAtUtc))
                 .ToArray());
 }

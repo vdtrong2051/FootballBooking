@@ -1,4 +1,4 @@
-﻿@model AdminBookingDetailViewModel
+@model AdminBookingDetailViewModel
 @using FootballBooking.Domain.Bookings
 @{
     ViewData["Title"] = Model.Booking.BookingCode;
@@ -9,8 +9,11 @@
     var canStart = booking.Status == BookingStatus.CheckedIn;
     var canSettle = booking.Status == BookingStatus.InProgress;
     var canNoShow = booking.Status == BookingStatus.Confirmed;
-    var canCancel = booking.Status is BookingStatus.PendingPayment or BookingStatus.Confirmed or BookingStatus.CheckedIn;
-    var suggestedPayment = booking.RemainingAmount > 0 ? booking.RemainingAmount : 100000;
+    var canCancel = booking.Status is BookingStatus.PendingPayment or BookingStatus.Confirmed;
+    var depositOutstanding = Math.Max(0, Model.DepositRequiredAmount - booking.PaidAmount + booking.RefundedAmount);
+    var suggestedPayment = booking.Status == BookingStatus.PendingPayment && depositOutstanding > 0
+        ? Math.Min(booking.RemainingAmount, depositOutstanding)
+        : booking.RemainingAmount;
 }
 @functions {
     private static string FormatMoney(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
@@ -39,6 +42,45 @@
         </div>
         <a class="fb-button fb-button-secondary justify-center" href="/admin/bookings">Quay lại danh sách</a>
     </div>
+
+    <section class="fb-card mb-5 p-4">
+        <h2 class="font-semibold text-ink">Nhật ký nhận sân và sử dụng thực tế</h2>
+        <p class="mt-1 text-xs text-muted">Khách đặt: @booking.CustomerName (@booking.CustomerPhone). Các mốc ghi theo giờ Việt Nam.</p>
+        @if (booking.Session is { } session)
+        {
+            <dl class="mt-3 grid gap-3 text-sm md:grid-cols-2">
+                <div><dt class="text-muted">Check-in thực tế</dt><dd>@session.CheckedInAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") — @session.CheckedInByName (@session.CheckedInByRole)</dd></div>
+                <div><dt class="text-muted">Bắt đầu thực tế</dt><dd>@(session.StartedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa bắt đầu") @(session.StartedByName is null ? "" : "— " + session.StartedByName + " (" + session.StartedByRole + ")")</dd></div>
+                <div><dt class="text-muted">Kết thúc thực tế</dt><dd>@(session.EndedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa kết thúc") @(session.EndedByName is null ? "" : "— " + session.EndedByName + " (" + session.EndedByRole + ")")</dd></div>
+                <div><dt class="text-muted">Vượt giờ theo lịch hiệu lực</dt><dd>@session.OvertimeMinutes phút · tính phí @session.BilledOvertimeMinutes phút · @FormatMoney(session.OvertimeAmount)</dd></div>
+                <div><dt class="text-muted">Giờ kết thúc ban đầu / hiện tại</dt><dd>@FormatMinute(session.OriginalEndMinute) / @FormatMinute(session.EffectiveEndMinute)</dd></div>
+                <div><dt class="text-muted">Chính sách phí quá giờ (snapshot)</dt><dd>@FormatMoney(session.OvertimeRatePerHour)/giờ; miễn @session.GraceMinutes phút, làm tròn @session.BillingStepMinutes phút. Phí chốt khi nhân viên kết thúc ca.</dd></div>
+            </dl>
+        }
+        else
+        {
+            <p class="mt-2 text-sm text-muted">Chưa có check-in thực tế. Booking cũ có trạng thái vận hành nhưng thiếu nhật ký phải được xử lý riêng.</p>
+        }
+        @if (booking.ExtraCharges?.Count > 0)
+        {
+            <h3 class="mt-4 text-sm font-semibold">Các khoản phát sinh</h3>
+            @foreach (var charge in booking.ExtraCharges)
+            {
+                <p class="mt-2 text-sm">@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Quá giờ") — @charge.Note: <strong>@FormatMoney(charge.Amount)</strong></p>
+            }
+        }
+        @if (booking.Status is BookingStatus.CheckedIn or BookingStatus.InProgress)
+        {
+            <form class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" method="post" action="/admin/bookings/@booking.Id/extend">
+                @Html.AntiForgeryToken()
+                <div><label class="fb-label" for="newEndMinute">Gia hạn đến (phút từ 00:00)</label>
+                    <input class="fb-input" id="newEndMinute" name="newEndMinute" type="number" min="@booking.EndMinute" max="1440" step="30" value="@(Math.Min(1440, booking.EndMinute + 30))" required />
+                    <p class="mt-1 text-xs text-muted">Ví dụ 19:30 = 1170. Server kiểm tra ca kế tiếp và giá trước khi gia hạn.</p>
+                </div>
+                <button class="fb-button fb-button-secondary" type="submit">Xác nhận gia hạn và cộng phí</button>
+            </form>
+        }
+    </section>
 
     @if (isClosed)
     {
@@ -137,10 +179,16 @@
         <aside class="space-y-5">
             <section id="next-step" class="fb-card p-4">
                 <h2 class="font-semibold text-ink">Bước tiếp theo</h2>
+                @if (canConfirm)
+                {
+                    <div class="mt-3 rounded-ui border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                        Tiền cọc bắt buộc: <strong>@FormatMoney(Model.DepositRequiredAmount)</strong> · Còn thiếu để xác nhận: <strong>@FormatMoney(depositOutstanding)</strong>.
+                    </div>
+                }
                 <div class="mt-3 rounded-ui border border-line bg-slate-50 p-3 text-sm text-muted">
                     @if (canConfirm)
                     {
-                        <p><span class="font-semibold text-ink">Chờ thanh toán:</span> ghi nhận cọc nếu khách đã thanh toán, hoặc xác nhận giữ sân nếu sân cho phép thanh toán sau.</p>
+                        <p><span class="font-semibold text-ink">Chờ cọc:</span> ghi nhận đủ tiền cọc trước khi xác nhận; GĐ5-A không cho phép bỏ qua ngưỡng cọc.</p>
                     }
                     else if (canCheckIn)
                     {
@@ -171,13 +219,13 @@
                         {
                             <div class="rounded-ui border border-amber-200 bg-amber-50 p-3">
                                 <p class="text-sm font-semibold text-amber-900">Nếu khách đã cọc, ghi nhận thanh toán trước</p>
-                                <p class="mt-1 text-sm text-amber-800">Sau khi ghi nhận, hệ thống cập nhật số đã thu và trạng thái thanh toán. Booking vẫn ở bước chờ thanh toán cho đến khi bấm xác nhận giữ sân.</p>
+                                <p class="mt-1 text-sm text-amber-800">Khi thu đủ cọc trong hạn, hệ thống tự xác nhận booking và giữ số tiền còn lại là công nợ.</p>
                                 <form class="mt-3 grid gap-3" method="post" action="/admin/bookings/@booking.Id/payments">
                                     @Html.AntiForgeryToken()
                                     <div><label class="fb-label" asp-for="PaymentForm.Amount"></label><input class="fb-input" asp-for="PaymentForm.Amount" type="number" min="1" name="Amount" value="@suggestedPayment" /></div>
                                     <div>
                                         <label class="fb-label" asp-for="PaymentForm.Method"></label>
-                                        <select class="fb-input" asp-for="PaymentForm.Method" name="Method"><option value="@PaymentMethod.Cash">Tiền mặt</option><option value="@PaymentMethod.BankTransfer">Chuyển khoản</option><option value="@PaymentMethod.Other">Khác</option></select>
+                                        <select class="fb-input" asp-for="PaymentForm.Method" name="Method"><option value="@PaymentMethod.Cash">Tiền mặt</option><option value="@PaymentMethod.VietQr">VietQR</option><option value="@PaymentMethod.MoMo">Ví MoMo</option><option value="@PaymentMethod.ZaloPay">Ví ZaloPay</option><option value="@PaymentMethod.BankTransfer">Chuyển khoản</option><option value="@PaymentMethod.Card">Thẻ ngân hàng</option><option value="@PaymentMethod.Other">Khác</option></select>
                                     </div>
                                     <div><label class="fb-label" asp-for="PaymentForm.TransactionCode"></label><input class="fb-input" asp-for="PaymentForm.TransactionCode" name="TransactionCode" placeholder="Mã giao dịch nếu có" /></div>
                                     <div><label class="fb-label" asp-for="PaymentForm.Note"></label><textarea class="fb-input" asp-for="PaymentForm.Note" name="Note" rows="2" placeholder="Ví dụ: Khách đặt cọc qua chuyển khoản"></textarea></div>
@@ -185,7 +233,7 @@
                                 </form>
                             </div>
                         }
-                        <form method="post" action="/admin/bookings/@booking.Id/confirm">@Html.AntiForgeryToken()<button class="fb-button fb-button-secondary w-full justify-center" type="submit">Xác nhận giữ sân</button></form>
+                        <form method="post" action="/admin/bookings/@booking.Id/confirm">@Html.AntiForgeryToken()<button class="fb-button fb-button-secondary w-full justify-center" type="submit" disabled="@(depositOutstanding > 0)">Xác nhận giữ sân</button></form>
                     }
                     @if (canCheckIn)
                     {
@@ -199,7 +247,7 @@
                                     <div><label class="fb-label" asp-for="PaymentForm.Amount"></label><input class="fb-input" asp-for="PaymentForm.Amount" type="number" min="1" name="Amount" value="@suggestedPayment" /></div>
                                     <div>
                                         <label class="fb-label" asp-for="PaymentForm.Method"></label>
-                                        <select class="fb-input" asp-for="PaymentForm.Method" name="Method"><option value="@PaymentMethod.Cash">Tiền mặt</option><option value="@PaymentMethod.BankTransfer">Chuyển khoản</option><option value="@PaymentMethod.Other">Khác</option></select>
+                                        <select class="fb-input" asp-for="PaymentForm.Method" name="Method"><option value="@PaymentMethod.Cash">Tiền mặt</option><option value="@PaymentMethod.VietQr">VietQR</option><option value="@PaymentMethod.MoMo">Ví MoMo</option><option value="@PaymentMethod.ZaloPay">Ví ZaloPay</option><option value="@PaymentMethod.BankTransfer">Chuyển khoản</option><option value="@PaymentMethod.Card">Thẻ ngân hàng</option><option value="@PaymentMethod.Other">Khác</option></select>
                                     </div>
                                     <div><label class="fb-label" asp-for="PaymentForm.TransactionCode"></label><input class="fb-input" asp-for="PaymentForm.TransactionCode" name="TransactionCode" placeholder="Mã giao dịch nếu có" /></div>
                                     <div><label class="fb-label" asp-for="PaymentForm.Note"></label><textarea class="fb-input" asp-for="PaymentForm.Note" name="Note" rows="2" placeholder="Ví dụ: Khách thanh toán tại quầy"></textarea></div>

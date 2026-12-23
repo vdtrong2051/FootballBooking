@@ -8,6 +8,27 @@ public sealed record PricingSegmentDto(int StartMinute, int EndMinute, long Pric
 
 public sealed record PricingQuoteDto(long CourtAmount, IReadOnlyList<PricingSegmentDto> Segments);
 
+public sealed record BookingQuoteQuery(
+    Guid FieldId,
+    DateOnly BookingDate,
+    int StartMinute,
+    int EndMinute,
+    string? CustomerPhone,
+    IReadOnlyList<BookingServiceSelectionCommand>? Services,
+    string? PromotionCode);
+
+public sealed record BookingPricePreviewDto(
+    bool IsValid,
+    long CourtAmount,
+    long ServiceAmount,
+    long DiscountAmount,
+    long TotalAmount,
+    IReadOnlyList<PricingSegmentDto> Segments,
+    IReadOnlyList<string> Errors)
+{
+    public long DepositRequiredAmount { get; init; }
+}
+
 public sealed record ServiceItemDto(
     Guid Id,
     string Code,
@@ -59,7 +80,10 @@ public sealed record ScheduleEventDto(
     string Tone,
     string Url,
     bool IsBackground,
-    string? Description);
+    string? Description,
+    Guid? FieldId = null,
+    string? CustomerPhone = null,
+    string? PaymentStatusLabel = null);
 
 public sealed record ScheduleBlockDto(
     Guid Id,
@@ -82,7 +106,21 @@ public sealed record BookingSummaryDto(
     BookingStatus Status,
     PaymentStatus PaymentStatus,
     long TotalAmount,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    Guid? FieldId = null);
+
+public sealed record BookingSessionDto(
+    int OriginalEndMinute,
+    int EffectiveEndMinute,
+    DateTimeOffset CheckedInAtUtc, string CheckedInByName, string CheckedInByRole,
+    DateTimeOffset? StartedAtUtc, string? StartedByName, string? StartedByRole,
+    DateTimeOffset? EndedAtUtc, string? EndedByName, string? EndedByRole,
+    int OvertimeMinutes, int BilledOvertimeMinutes, long OvertimeAmount,
+    long OvertimeRatePerHour, int GraceMinutes, int BillingStepMinutes);
+
+public sealed record BookingExtraChargeDto(
+    Guid Id, BookingExtraChargeKind Kind, int FromMinute, int ToMinute,
+    int BilledMinutes, long Amount, string Note, DateTimeOffset CreatedAtUtc);
 
 public sealed record BookingDetailDto(
     Guid Id,
@@ -113,9 +151,37 @@ public sealed record BookingDetailDto(
     DateTimeOffset CreatedAtUtc,
     IReadOnlyList<PricingSegmentDto> PriceSegments,
     IReadOnlyList<BookingServiceLineDto> ServiceLines,
-    IReadOnlyList<PaymentRecordDto> Payments)
+    IReadOnlyList<PaymentRecordDto> Payments,
+    Guid? CustomerUserId = null,
+    BookingSessionDto? Session = null,
+    IReadOnlyList<BookingExtraChargeDto>? ExtraCharges = null)
 {
     public long RemainingAmount => Math.Max(0, TotalAmount - PaidAmount + RefundedAmount);
+
+    public PaymentMethod PreferredPaymentMethod
+    {
+        get
+        {
+            var latestPayment = Payments.OrderByDescending(payment => payment.CreatedAtUtc).FirstOrDefault();
+            if (latestPayment is not null)
+            {
+                return latestPayment.Method;
+            }
+
+            if (!string.IsNullOrWhiteSpace(Note))
+            {
+                foreach (var method in Enum.GetValues<PaymentMethod>())
+                {
+                    if (Note.Contains(BookingLabels.PaymentMethod(method), StringComparison.OrdinalIgnoreCase))
+                    {
+                        return method;
+                    }
+                }
+            }
+
+            return PaymentMethod.VietQr;
+        }
+    }
 }
 
 public sealed record BookingCommandResult(bool Succeeded, string? BookingCode, Guid? BookingId, IReadOnlyList<string> Errors)

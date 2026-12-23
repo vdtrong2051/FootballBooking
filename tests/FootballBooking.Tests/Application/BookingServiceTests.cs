@@ -8,6 +8,57 @@ namespace FootballBooking.Tests.Application;
 public sealed class BookingServiceTests
 {
     [Fact]
+    public async Task GetAvailabilityAsync_When90Minutes_UsesFullRequestedInterval()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        store.Bookings.Add(CreateExistingBooking(field.Id, 1140, 1200, BookingStatus.Confirmed));
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var slots = await service.GetAvailabilityAsync(field.Id, new DateOnly(2026, 7, 26), 90);
+
+        Assert.Contains(slots, slot => slot.StartMinute == 1080 && slot.EndMinute == 1170 && !slot.IsAvailable);
+        Assert.Contains(slots, slot => slot.StartMinute == 1050 && slot.EndMinute == 1140 && slot.IsAvailable);
+    }
+
+    [Fact]
+    public async Task GetAvailabilityAsync_When120Minutes_RejectsOverlappingBlock()
+    {
+        var field = CreateField();
+        field.AddBlock(new FieldBlock(Guid.NewGuid(), field.Id, new DateOnly(2026, 7, 26), 1110, 1170,
+            FieldBlockType.Maintenance, "Bảo trì", Guid.NewGuid(), new FixedClock().UtcNow));
+        var store = new InMemoryBookingStore(field);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var slots = await service.GetAvailabilityAsync(field.Id, new DateOnly(2026, 7, 26), 120);
+
+        Assert.Contains(slots, slot => slot.StartMinute == 1080 && slot.EndMinute == 1200 && !slot.IsAvailable);
+    }
+
+    [Fact]
+    public async Task GetBookingQuoteAsync_WithServicesAndPromotion_ComputesBackendTotal()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var extra = new ServiceItem(Guid.NewGuid(), "BALL", "Thuê bóng", "Bóng thi đấu", "quả", 30000,
+            true, 10, true, 10, new FixedClock().UtcNow);
+        store.Services.Add(extra);
+        store.Promotions.Add(new PromoCode(Guid.NewGuid(), "GD1SALE", "Ưu đãi", PromoDiscountType.FixedAmount,
+            50000, null, 300000, new FixedClock().UtcNow.AddDays(-1), new FixedClock().UtcNow.AddDays(30),
+            10, 1, null, null, null, true, new FixedClock().UtcNow));
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var quote = await service.GetBookingQuoteAsync(new BookingQuoteQuery(field.Id, new DateOnly(2026, 7, 26),
+            1080, 1170, "0901234567", [new BookingServiceSelectionCommand(extra.Id, 2)], "GD1SALE"));
+
+        Assert.True(quote.IsValid);
+        Assert.Equal(450000, quote.CourtAmount);
+        Assert.Equal(60000, quote.ServiceAmount);
+        Assert.Equal(50000, quote.DiscountAmount);
+        Assert.Equal(460000, quote.TotalAmount);
+    }
+
+    [Fact]
     public async Task CreateBookingAsync_WhenGuestBookingIsValid_CreatesPendingHoldWithVietnameseSafeCode()
     {
         var store = new InMemoryBookingStore(CreateField());
@@ -22,6 +73,73 @@ public sealed class BookingServiceTests
         Assert.Equal(PaymentStatus.Unpaid, booking.PaymentStatus);
         Assert.Equal(300000, booking.TotalAmount);
         Assert.Null(booking.CustomerUserId);
+    }
+
+    [Fact]
+    public async Task CreateBookingAsync_WhenSourceIsCustomerAccount_CreatesPendingPaymentWithCustomerUserId()
+    {
+        var store = new InMemoryBookingStore(CreateField());
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+        var customerId = Guid.NewGuid();
+
+        var result = await service.CreateBookingAsync(ValidGuestCommand() with
+        {
+            Source = BookingSource.CustomerAccount,
+            CustomerUserId = customerId,
+            PreferredPaymentMethod = PaymentMethod.MoMo
+        });
+
+        Assert.True(result.Succeeded);
+        var booking = Assert.Single(store.Bookings);
+        Assert.Equal(BookingStatus.PendingPayment, booking.Status);
+        Assert.NotNull(booking.ExpiresAtUtc);
+        Assert.Equal(customerId, booking.CustomerUserId);
+        Assert.Contains("Ví MoMo", booking.Note);
+        var detail = await service.GetBookingByCodeAsync(result.BookingCode!);
+        Assert.NotNull(detail);
+        Assert.Equal(PaymentMethod.MoMo, detail!.PreferredPaymentMethod);
+    }
+
+    [Fact]
+    public void PaymentMethodLabels_WhenNewMethodsProvided_ReturnsVietnameseLabels()
+    {
+        Assert.Equal("Quét mã VietQR", BookingLabels.PaymentMethod(PaymentMethod.VietQr));
+        Assert.Equal("Ví MoMo", BookingLabels.PaymentMethod(PaymentMethod.MoMo));
+        Assert.Equal("Ví ZaloPay", BookingLabels.PaymentMethod(PaymentMethod.ZaloPay));
+        Assert.Equal("Thẻ ngân hàng", BookingLabels.PaymentMethod(PaymentMethod.Card));
+    }
+
+    [Fact]
+    public async Task ListScheduleEventsAsync_WhenFilteredByStatus_ReturnsMatchingBookingEventsOnly()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        store.Bookings.Add(CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.Confirmed));
+        store.Bookings.Add(CreateExistingBooking(field.Id, 1140, 1200, BookingStatus.PendingPayment));
+        store.Bookings.Add(CreateExistingBooking(field.Id, 1200, 1260, BookingStatus.Cancelled));
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var events = await service.ListScheduleEventsAsync(new DateOnly(2026, 7, 26), new DateOnly(2026, 7, 27), null, BookingStatus.PendingPayment);
+        var cancelledEvents = await service.ListScheduleEventsAsync(new DateOnly(2026, 7, 26), new DateOnly(2026, 7, 27), null, BookingStatus.Cancelled);
+
+        var scheduleEvent = Assert.Single(events);
+        Assert.Equal(BookingStatus.PendingPayment, scheduleEvent.Status);
+        var cancelledEvent = Assert.Single(cancelledEvents);
+        Assert.Equal(BookingStatus.Cancelled, cancelledEvent.Status);
+    }
+
+    [Fact]
+    public async Task ListCustomerBookingsAsync_WhenOnlyPhoneMatches_DoesNotReturnOtherUsersBookings()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var customerId = Guid.NewGuid();
+        store.Bookings.Add(CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.Confirmed));
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var bookings = await service.ListCustomerBookingsAsync(customerId, "0902 345 678");
+
+        Assert.Empty(bookings);
     }
 
     [Fact]
@@ -119,6 +237,91 @@ public sealed class BookingServiceTests
     }
 
     [Fact]
+    public async Task Gd5A_PaymentBelowDeposit_DoesNotConfirmPendingBooking()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var booking = CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.PendingPayment);
+        store.Bookings.Add(booking);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var payment = await service.RecordPaymentAsync(new BookingPaymentCommand(booking.Id,
+            PaymentRecordType.Payment, PaymentMethod.Cash, 1, "SMALL-PAYMENT", null, null));
+
+        Assert.True(payment.Succeeded);
+        Assert.Equal(BookingStatus.PendingPayment, booking.Status);
+        Assert.Equal(1, booking.PaidAmount);
+    }
+
+    [Fact]
+    public async Task Gd5A_ManualConfirmationWithoutDeposit_IsRejected()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var booking = CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.PendingPayment);
+        store.Bookings.Add(booking);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var result = await service.ChangeStatusAsync(booking.Id, BookingStatus.Confirmed);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(BookingStatus.PendingPayment, booking.Status);
+        Assert.Contains(result.Errors, message => message.Contains("Chưa đủ tiền cọc"));
+    }
+
+    [Fact]
+    public async Task Gd5A_StaffBooking_DoesNotBypassDeposit()
+    {
+        var store = new InMemoryBookingStore(CreateField());
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var result = await service.CreateBookingAsync(ValidGuestCommand() with
+        {
+            Source = BookingSource.Staff, CreatedByUserId = Guid.NewGuid()
+        });
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(BookingStatus.PendingPayment, Assert.Single(store.Bookings).Status);
+    }
+
+    [Fact]
+    public async Task Gd5A_PaymentAboveRemaining_DoesNotRecordMoney()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var booking = CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.Confirmed);
+        store.Bookings.Add(booking);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var result = await service.RecordPaymentAsync(new BookingPaymentCommand(booking.Id,
+            PaymentRecordType.Payment, PaymentMethod.Cash, 250_001, "OVERPAY", null, null));
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(booking.Payments);
+    }
+
+    [Fact]
+    public async Task Gd5A_DuplicateReferenceAcrossBookings_IsRejected()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var first = CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.Confirmed);
+        var second = CreateExistingBooking(field.Id, 1140, 1200, BookingStatus.Confirmed);
+        store.Bookings.Add(first);
+        store.Bookings.Add(second);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+
+        var paid = await service.RecordPaymentAsync(new BookingPaymentCommand(first.Id,
+            PaymentRecordType.Payment, PaymentMethod.BankTransfer, 20_000, "SAME-REF-123", null, null));
+        var duplicated = await service.RecordPaymentAsync(new BookingPaymentCommand(second.Id,
+            PaymentRecordType.Payment, PaymentMethod.BankTransfer, 20_000, "SAME-REF-123", null, null));
+
+        Assert.True(paid.Succeeded);
+        Assert.False(duplicated.Succeeded);
+        Assert.Empty(second.Payments);
+    }
+
+    [Fact]
     public async Task RecordPaymentAsync_WhenDepositRecorded_ConfirmsPendingBookingAndMarksPartiallyPaid()
     {
         var field = CreateField();
@@ -153,7 +356,7 @@ public sealed class BookingServiceTests
     }
 
     [Fact]
-    public async Task ChangeStatusAsync_WhenOperationalFlowIsValid_ProgressesToCompleted()
+    public async Task ChangeStatusAsync_OperationalTransitions_RequireOperationsService()
     {
         var field = CreateField();
         var store = new InMemoryBookingStore(field);
@@ -161,11 +364,10 @@ public sealed class BookingServiceTests
         store.Bookings.Add(booking);
         var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
 
-        Assert.True((await service.ChangeStatusAsync(booking.Id, BookingStatus.CheckedIn)).Succeeded);
-        Assert.True((await service.ChangeStatusAsync(booking.Id, BookingStatus.InProgress)).Succeeded);
-        Assert.True((await service.ChangeStatusAsync(booking.Id, BookingStatus.Completed)).Succeeded);
-
-        Assert.Equal(BookingStatus.Completed, booking.Status);
+        var result = await service.ChangeStatusAsync(booking.Id, BookingStatus.CheckedIn);
+        Assert.False(result.Succeeded);
+        Assert.Equal(BookingStatus.Confirmed, booking.Status);
+        Assert.Contains("Trạng thái vận hành phải thực hiện qua IBookingOperationsService", result.Errors[0]);
     }
 
     [Fact]
@@ -180,7 +382,7 @@ public sealed class BookingServiceTests
         var result = await service.ChangeStatusAsync(booking.Id, BookingStatus.InProgress);
 
         Assert.False(result.Succeeded);
-        Assert.Contains("Không thể chuyển booking sang trạng thái đã chọn.", result.Errors);
+        Assert.Contains("Trạng thái vận hành phải thực hiện qua IBookingOperationsService", result.Errors[0]);
         Assert.Equal(BookingStatus.Completed, booking.Status);
     }
 
@@ -255,6 +457,40 @@ public sealed class BookingServiceTests
         Assert.Contains("Phần trăm giảm không được vượt quá 100%.", result.Errors);
     }
 
+    [Fact]
+    public async Task RecordPaymentAsync_WhenHoldExpired_RejectsAndExpiresBooking()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var booking = new Booking(Guid.NewGuid(), "FB-260726-EXPIRED", field.Id,
+            new DateOnly(2026, 7, 26), 1080, 1140, "Test", "0901234567", "0901234567",
+            null, null, null, BookingSource.GuestWeb, BookingStatus.PendingPayment,
+            PaymentStatus.Unpaid, 250000, 0, 0, 250000,
+            new FixedClock().UtcNow.AddMinutes(-1), new FixedClock().UtcNow.AddMinutes(-20), null);
+        store.Bookings.Add(booking);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+        var result = await service.RecordPaymentAsync(new BookingPaymentCommand(booking.Id,
+            PaymentRecordType.Payment, PaymentMethod.BankTransfer, 100000, "LATE", null, null));
+        Assert.False(result.Succeeded);
+        Assert.Equal(BookingStatus.Expired, booking.Status);
+        Assert.Empty(booking.Payments);
+    }
+
+    [Fact]
+    public async Task RecordPaymentAsync_WhenTransactionReferenceRepeated_RejectsDuplicate()
+    {
+        var field = CreateField();
+        var store = new InMemoryBookingStore(field);
+        var booking = CreateExistingBooking(field.Id, 1080, 1140, BookingStatus.Confirmed);
+        store.Bookings.Add(booking);
+        var service = new BookingService(store, new ImmediateBookingWriteLock(), new FixedClock());
+        var command = new BookingPaymentCommand(booking.Id, PaymentRecordType.Payment,
+            PaymentMethod.BankTransfer, 100000, "UNIQUE-REF", null, null);
+        Assert.True((await service.RecordPaymentAsync(command)).Succeeded);
+        Assert.False((await service.RecordPaymentAsync(command)).Succeeded);
+        Assert.Single(booking.Payments);
+    }
+
     private static BookingCreateCommand ValidGuestCommand()
         => new(
             FieldId: Guid.Empty,
@@ -304,7 +540,7 @@ public sealed class BookingServiceTests
             0,
             0,
             250000,
-            null,
+            status == BookingStatus.PendingPayment ? new FixedClock().UtcNow.AddMinutes(10) : null,
             new FixedClock().UtcNow,
             null);
 
@@ -368,6 +604,12 @@ public sealed class BookingServiceTests
         public Task<IReadOnlyList<BookingSummaryDto>> ListBookingsAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<BookingSummaryDto>>([]);
 
+        public Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhoneNormalized, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<BookingSummaryDto>>(Bookings
+                .Where(booking => booking.CustomerUserId == customerUserId)
+                .Select(ToSummary)
+                .ToArray());
+
         public Task<IReadOnlyList<BookingSummaryDto>> ListScheduleBookingsAsync(DateOnly startDate, DateOnly endDateExclusive, Guid? fieldId, CancellationToken cancellationToken)
             => Task.FromResult<IReadOnlyList<BookingSummaryDto>>(Bookings
                 .Where(booking => booking.BookingDate >= startDate && booking.BookingDate < endDateExclusive)
@@ -425,6 +667,11 @@ public sealed class BookingServiceTests
 
         public Task<bool> BookingCodeExistsAsync(string bookingCode, CancellationToken cancellationToken)
             => Task.FromResult(Bookings.Any(booking => booking.BookingCode == bookingCode));
+
+        public Task<bool> SuccessfulPaymentReferenceExistsAsync(string transactionCode, CancellationToken cancellationToken)
+            => Task.FromResult(Bookings.SelectMany(booking => booking.Payments).Any(payment =>
+                payment.Status == PaymentRecordStatus.Succeeded
+                && payment.TransactionCode == transactionCode));
 
         public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

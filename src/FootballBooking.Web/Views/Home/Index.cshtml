@@ -1,144 +1,73 @@
-﻿@{
+@model FootballBooking.Web.ViewModels.Home.HomeIndexViewModel
+@{
     ViewData["Title"] = "Trang chủ";
-    var fieldCards = new[]
-    {
-        new { Name = "Sân 5A", Type = "Sân 5 người", Price = "250.000 đ/giờ", Status = "Còn giờ 19:30", Tone = "success", Image = "https://images.unsplash.com/photo-1556056504-5c7696c4c28d?auto=format&fit=crop&w=900&q=80" },
-        new { Name = "Sân 5B", Type = "Sân 5 người", Price = "230.000 đ/giờ", Status = "Còn giờ 21:00", Tone = "info", Image = "https://images.unsplash.com/photo-1518091043644-c1d4457512c6?auto=format&fit=crop&w=900&q=80" },
-        new { Name = "Sân 7A", Type = "Sân 7 người", Price = "420.000 đ/giờ", Status = "Ít khung giờ", Tone = "warning", Image = "https://images.unsplash.com/photo-1577223625816-7546f13df25d?auto=format&fit=crop&w=900&q=80" }
-    };
 }
-
-<section class="border-b border-line bg-white">
-    <div class="fb-container grid gap-8 py-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-10">
-        <div>
-            <p class="text-sm font-semibold uppercase text-brand-700">Sân bóng mini tại Bình Thạnh</p>
-            <h1 class="mt-3 max-w-3xl text-3xl font-semibold tracking-normal text-ink sm:text-4xl">Đặt sân nhanh, xem giờ trống rõ ràng, không cần tạo tài khoản</h1>
-            <p class="mt-4 max-w-2xl text-base text-muted">Sân bóng An Phú hỗ trợ khách chọn sân, ngày, giờ và dịch vụ đi kèm ngay trên website. Dữ liệu bên dưới là mẫu giao diện phát triển, chưa kết nối nghiệp vụ đặt sân thật.</p>
-            <div class="mt-5 flex flex-col gap-3 sm:flex-row">
-                <a class="fb-button fb-button-primary" href="/booking">
-                    <partial name="Partials/_HeroIcon" model='new HeroIconViewModel("calendar")' />
-                    <span>Đặt sân ngay</span>
-                </a>
-                <a class="fb-button fb-button-secondary" href="/booking/lookup">Tra cứu đặt sân</a>
+@functions {
+    private static string Money(long value) => $"{value:N0} ₫";
+}
+<section class="fb4-hero relative overflow-hidden text-white">
+    <div class="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-white/10"></div>
+    <div class="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-white/5 blur-3xl"></div>
+    <div class="fb-container relative grid items-center gap-10 py-14 md:py-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-16">
+        <div class="min-w-0">
+            <p class="text-xs font-bold uppercase tracking-[.25em] text-green-200">Sân bóng An Phú · Đặt sân trực tuyến</p>
+            <h1 class="mt-5 max-w-2xl text-4xl font-extrabold leading-[1.13] tracking-tight sm:text-5xl lg:text-[3.4rem]">Đặt sân dễ dàng.<span class="block text-green-200">Ra sân đúng giờ.</span></h1>
+            <p class="mt-5 max-w-lg text-base leading-8 text-green-50/85">Chọn sân, xem giờ trống và nhận báo giá minh bạch trong một luồng đặt sân. Không bắt buộc tạo tài khoản.</p>
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+                <a class="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-6 text-sm font-bold text-brand-900 shadow-lg transition hover:bg-green-50" href="/fields">Khám phá sân bóng</a>
+                <a class="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/35 px-5 text-sm font-semibold text-white transition hover:bg-white/10" href="/booking/lookup">Tra cứu đặt sân</a>
+            </div>
+            <div class="mt-9 flex flex-wrap gap-3">
+                <div class="fb4-stat"><span class="text-2xl font-bold">@Model.Fields.Count</span><span class="text-xs text-green-50/85">Sân đang mở đặt</span></div>
+                <div class="fb4-stat"><span class="text-2xl font-bold">24/7</span><span class="text-xs text-green-50/85">Tra cứu lịch trực tuyến</span></div>
             </div>
         </div>
-        <div class="overflow-hidden rounded-ui border border-line bg-white shadow-sm">
-            <img class="h-64 w-full object-cover sm:h-80" src="https://images.unsplash.com/photo-1459865264687-595d652de67e?auto=format&fit=crop&w=1200&q=80" alt="Sân bóng cỏ nhân tạo vào buổi tối" />
-            <form class="grid gap-4 p-4 sm:grid-cols-2" action="/booking" method="get">
-                <div class="sm:col-span-2">
-                    <label class="fb-label" for="field">Chọn sân</label>
-                    <select class="fb-input" id="field" name="field">
-                        <option>Sân 5A · cỏ nhân tạo</option>
-                        <option>Sân 5B · cỏ nhân tạo</option>
-                        <option>Sân 7A · sân rộng</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="fb-label" for="date">Ngày chơi</label>
-                    <input class="fb-input" id="date" name="date" type="text" value="25/07/2026" />
-                </div>
-                <div>
-                    <label class="fb-label" for="time">Khung giờ</label>
-                    <select class="fb-input" id="time" name="time">
-                        <option>18:00 - 19:30</option>
-                        <option>19:30 - 21:00</option>
-                        <option>21:00 - 22:30</option>
-                    </select>
-                </div>
-                <div class="sm:col-span-2">
-                    <button class="fb-button fb-button-primary w-full" type="submit">Xem khung giờ phù hợp</button>
-                </div>
-            </form>
+        <div class="relative min-w-0">
+            <div class="relative overflow-hidden rounded-[1.75rem] border border-white/20 shadow-2xl shadow-black/20">
+                <img class="h-72 w-full object-cover sm:h-[26rem]" src="https://images.unsplash.com/photo-1459865264687-595d652de67e?auto=format&fit=crop&w=1440&q=85" alt="Sân bóng cỏ nhân tạo sáng đèn vào buổi tối" fetchpriority="high" />
+                <div class="fb4-photo-shade absolute inset-0"></div>
+                <div class="absolute bottom-5 left-5 right-5"><p class="text-xs font-bold uppercase tracking-wider text-green-200">FootballBooking</p><p class="mt-1 text-lg font-bold">Mọi trận đấu bắt đầu từ một lịch hẹn tốt.</p></div>
+            </div>
         </div>
     </div>
 </section>
-
-<section class="fb-container py-8">
-    <div class="grid gap-4 md:grid-cols-3">
-        <article class="overflow-hidden rounded-ui border border-line bg-white shadow-sm">
-            <img class="h-36 w-full object-cover" src="https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&w=700&q=80" alt="Cầu thủ thi đấu trên sân bóng mini" />
-            <div class="p-4">
-                <h2 class="font-semibold text-ink">Xem khung giờ còn trống</h2>
-                <p class="mt-1 text-sm text-muted">Khách chọn sân, ngày và giờ trước khi gửi yêu cầu đặt sân.</p>
-            </div>
-        </article>
-        <article class="overflow-hidden rounded-ui border border-line bg-white shadow-sm">
-            <img class="h-36 w-full object-cover" src="https://images.unsplash.com/photo-1517927033932-b3d18e61fb3a?auto=format&fit=crop&w=700&q=80" alt="Bóng đá và giày trên sân cỏ" />
-            <div class="p-4">
-                <h2 class="font-semibold text-ink">Chuẩn bị dịch vụ đi kèm</h2>
-                <p class="mt-1 text-sm text-muted">Thuê bóng, áo phân đội, nước uống hoặc trọng tài khi cần.</p>
-            </div>
-        </article>
-        <article class="overflow-hidden rounded-ui border border-line bg-white shadow-sm">
-            <img class="h-36 w-full object-cover" src="https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=700&q=80" alt="Đèn chiếu sáng trên sân bóng buổi tối" />
-            <div class="p-4">
-                <h2 class="font-semibold text-ink">Tra cứu mã đặt sân</h2>
-                <p class="mt-1 text-sm text-muted">Mỗi lượt đặt có mã riêng để khách kiểm tra lại thông tin.</p>
-            </div>
-        </article>
+<section class="relative z-10 -mt-4 pb-4 sm:-mt-8">
+    <div class="fb-container">
+        <form class="fb4-search-shell grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" action="/booking" method="get" aria-label="Tìm khung giờ đặt sân">
+            <div class="min-w-0"><label class="fb-label" for="home-field">Sân muốn đặt</label><select class="fb-input w-full" id="home-field" name="fieldId" required>
+                @foreach (var field in Model.Fields) { <option value="@field.Id">@field.Name · @field.FieldType</option> }
+            </select></div>
+            <div class="min-w-0"><label class="fb-label" for="home-date">Ngày thi đấu</label><input class="fb-input w-full" id="home-date" name="date" value="@Model.DefaultBookingDateText" placeholder="dd/MM/yyyy" inputmode="numeric" required /></div>
+            <button class="fb-button fb-button-primary min-h-11 px-6" type="submit" disabled="@(Model.Fields.Count == 0)">Xem giờ trống</button>
+        </form>
     </div>
 </section>
-
-<section class="fb-container py-8">
-    <div class="mb-4 flex items-end justify-between gap-4">
-        <div>
-            <h2 class="fb-section-title">Sân nổi bật hôm nay</h2>
-            <p class="fb-muted mt-1">Giá tham khảo hiển thị bằng đồng Việt Nam.</p>
-        </div>
-        <a class="hidden text-sm font-semibold text-brand-800 hover:text-brand-900 sm:inline" href="/fields">Xem tất cả sân</a>
-    </div>
-    <div class="grid gap-4 md:grid-cols-3">
-        @foreach (var field in fieldCards)
-        {
-            <article class="fb-card overflow-hidden">
-                <img class="aspect-[16/9] w-full object-cover" src="@field.Image" alt="Hình ảnh @field.Name" />
-                <div class="p-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h3 class="font-semibold text-ink">@field.Name</h3>
-                            <p class="mt-1 text-sm text-muted">@field.Type · đèn LED · gửi xe miễn phí</p>
-                        </div>
-                        <partial name="Partials/_StatusBadge" model='new StatusBadgeViewModel(field.Status, field.Tone)' />
-                    </div>
-                    <div class="mt-4 flex items-center justify-between gap-3">
-                        <span class="text-sm font-semibold text-brand-800">@field.Price</span>
-                        <a class="text-sm font-semibold text-brand-800 hover:text-brand-900" href="/booking">Chọn sân</a>
-                    </div>
-                </div>
-            </article>
-        }
-    </div>
+<section class="fb-container fb4-section">
+    <div class="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p class="fb4-kicker">Khám phá</p><h2 class="fb4-heading mt-2">Chọn sân cho trận đấu tiếp theo</h2><p class="fb4-lead mt-2">Sân và giá tham khảo lấy từ dữ liệu đang hoạt động.</p></div><a class="text-sm font-bold text-brand-800 hover:underline" href="/fields">Xem tất cả sân →</a></div>
+    @if (Model.Fields.Count == 0) { <div class="fb4-surface p-8 text-sm text-muted">Chưa có sân đang nhận đặt. Vui lòng quay lại sau.</div> }
+    else { <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">@foreach (var field in Model.Fields.Take(6)) { <partial name="Partials/_PublicFieldCard" model="field" /> }</div> }
 </section>
-
 <section class="border-y border-line bg-white">
-    <div class="fb-container grid gap-6 py-8 lg:grid-cols-[0.8fr_1.2fr]">
-        <div>
-            <h2 class="fb-section-title">Quy trình đặt sân</h2>
-            <p class="fb-muted mt-2">Khung giao diện bám theo luồng: chọn sân, chọn ngày, chọn giờ, thêm dịch vụ, nhập thông tin và xác nhận.</p>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-3">
-            @foreach (var step in new[] { "Chọn sân và khung giờ", "Thêm dịch vụ cần chuẩn bị", "Nhận mã đặt sân để tra cứu" })
-            {
-                <div class="rounded-ui border border-line bg-slate-50 p-4 text-sm font-medium text-ink">@step</div>
-            }
-        </div>
+    <div class="fb-container fb4-section grid items-center gap-9 lg:grid-cols-[.65fr_1.35fr]">
+        <div><p class="fb4-kicker">Quy trình đơn giản</p><h2 class="fb4-heading mt-2">Ba bước là ra sân</h2><p class="fb4-lead mt-3">Chỉ giữ chỗ sau khi hệ thống xác nhận yêu cầu đặt sân.</p></div>
+        <ol class="grid gap-4 sm:grid-cols-3">
+            <li class="rounded-2xl bg-page p-5"><span class="text-3xl font-extrabold text-brand-700/50">01</span><h3 class="mt-3 text-base font-bold">Chọn sân &amp; giờ</h3><p class="mt-2 text-sm leading-6 text-muted">Lịch trống theo sân, ngày và thời lượng.</p></li>
+            <li class="rounded-2xl bg-page p-5"><span class="text-3xl font-extrabold text-brand-700/50">02</span><h3 class="mt-3 text-base font-bold">Xem giá rõ ràng</h3><p class="mt-2 text-sm leading-6 text-muted">Giá sân, dịch vụ và khuyến mãi.</p></li>
+            <li class="rounded-2xl bg-page p-5"><span class="text-3xl font-extrabold text-brand-700/50">03</span><h3 class="mt-3 text-base font-bold">Xác nhận đặt sân</h3><p class="mt-2 text-sm leading-6 text-muted">Nhận mã booking và hướng dẫn thanh toán.</p></li>
+        </ol>
     </div>
 </section>
-
-<section class="fb-container grid gap-6 py-8 lg:grid-cols-2">
-    <div>
-        <h2 class="fb-section-title">Dịch vụ đi kèm</h2>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            @foreach (var service in new[] { "Thuê bóng · 30.000 đ", "Áo phân đội · 50.000 đ", "Nước suối · 8.000 đ/chai", "Thuê trọng tài · 150.000 đ/trận" })
-            {
-                <div class="fb-card p-3 text-sm text-ink">@service</div>
-            }
+<section class="fb-container fb4-section grid gap-10 lg:grid-cols-2">
+    <section><div class="mb-5 flex items-end justify-between gap-3"><div><p class="fb4-kicker">Tiện ích</p><h2 class="fb4-heading mt-2">Dịch vụ đi kèm</h2></div><a class="text-sm font-semibold text-brand-800 hover:underline" href="/services">Xem dịch vụ</a></div>
+        <div class="fb4-surface divide-y divide-line">
+            @if (Model.Services.Count == 0) { <p class="p-6 text-sm text-muted">Chưa có dịch vụ mở bán.</p> }
+            else { @foreach (var service in Model.Services.Take(4)) { <div class="flex items-center justify-between gap-4 px-5 py-4"><div class="min-w-0"><h3 class="font-semibold text-ink">@service.Name</h3><p class="text-xs text-muted">@service.UnitName</p></div><span class="shrink-0 font-bold text-brand-800">@Money(service.UnitPrice)</span></div> } }
         </div>
-    </div>
-    <div>
-        <h2 class="fb-section-title">Khuyến mãi mẫu</h2>
-        <div class="mt-4 fb-card p-4">
-            <partial name="Partials/_Alert" model='new AlertViewModel("Ưu đãi khung giờ trưa", "Giảm 50.000 đ cho khách đặt sân từ 11:00 đến 14:00 trong ngày thường.", "success")' />
+    </section>
+    <section><div class="mb-5 flex items-end justify-between gap-3"><div><p class="fb4-kicker">Ưu đãi</p><h2 class="fb4-heading mt-2">Khuyến mãi hiện có</h2></div><a class="text-sm font-semibold text-brand-800 hover:underline" href="/promotions">Xem ưu đãi</a></div>
+        <div class="fb4-surface divide-y divide-line">
+            @if (Model.Promotions.Count == 0) { <p class="p-6 text-sm text-muted">Chưa có khuyến mãi đang mở. Giá sẽ được tính theo bảng giá sân.</p> }
+            else { @foreach (var promotion in Model.Promotions.Take(4)) { <div class="flex items-center justify-between gap-4 px-5 py-4"><div><h3 class="font-semibold text-ink">@promotion.Name</h3><p class="text-xs text-muted">Hệ thống kiểm tra điều kiện khi đặt</p></div><span class="fb4-pill">@promotion.Code</span></div> } }
         </div>
-    </div>
+    </section>
 </section>
