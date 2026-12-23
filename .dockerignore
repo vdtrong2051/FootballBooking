@@ -1,0 +1,12 @@
+# Only what the Dockerfile needs is sent to the build.
+*
+!package.json
+!package-lock.json
+!NuGet.Config
+!src/
+**/bin/
+**/obj/
+**/node_modules/
+**/App_Data/*.db*
+**/.env*
+**/*.user

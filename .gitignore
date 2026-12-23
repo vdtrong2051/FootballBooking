@@ -40,6 +40,7 @@ yarn-error.log*
 *.sqlite3
 *.sql
 *.sql.gz
+!db/football_booking.sql
 
 # =========================
 # Biến môi trường và bí mật
@@ -61,3 +62,6 @@ secrets.json
 TestResults/
 coverage/
 coverage.xml
+
+# Vercel
+.vercel/

@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.Configure<DevelopmentOwnerOptions>(configuration.GetSection("SeedOwner"));
         services.Configure<DevelopmentInternalUsersOptions>(configuration.GetSection("SeedInternalUsers"));
         services.AddScoped<IdentitySeeder>();
+        services.AddHostedService<OwnerBootstrapService>();
 
         services.AddSingleton<ISystemClock, SystemClock>();
         services.AddSingleton<IBookingWriteLock>(_ => new MySqlBookingWriteLock(connectionString));

@@ -5,12 +5,17 @@ using FootballBooking.Infrastructure;
 using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Infrastructure.SeedData;
+using FootballBooking.Web;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var shouldSeedDevelopmentData = args.Any(arg => arg.Equals("--seed-development-data", StringComparison.OrdinalIgnoreCase));
+
+builder.UsePlatformPort();
+var behindProxy = builder.Configuration.IsBehindProxy();
+if (behindProxy) builder.AddProxyHeaders();
 
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
@@ -24,6 +29,11 @@ var bookingPolicy = builder.Configuration
 builder.Services.AddApplication(bookingPolicy);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllersWithViews();
+// Cross-origin reads for the listed sites only; login cookies are never shared across origins.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(CloudHosting.ParseOrigins(builder.Configuration["CORS_ALLOWED_ORIGINS"]))
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -59,7 +69,12 @@ builder.Services.ConfigureApplicationCookie(options =>
         var redirectUri = context.Request.Path.StartsWithSegments("/account", StringComparison.OrdinalIgnoreCase)
             ? context.RedirectUri.Replace("/admin/login", "/account/login", StringComparison.OrdinalIgnoreCase)
             : context.RedirectUri;
-        context.Response.Redirect(redirectUri);
+        context.Response.Redirect(behindProxy ? CloudHosting.ToLocalRedirect(redirectUri) : redirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.Redirect(behindProxy ? CloudHosting.ToLocalRedirect(context.RedirectUri) : context.RedirectUri);
         return Task.CompletedTask;
     };
 });
@@ -84,6 +99,8 @@ if (shouldSeedDevelopmentData)
     return;
 }
 
+if (behindProxy) app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
     app.UseExceptionHandler("/Home/Error");
@@ -98,10 +115,14 @@ if (!app.Environment.IsDevelopment() && hasHttpsRedirectPort)
     app.UseHttpsRedirection();
 }
 app.UseRouting();
+app.UseCors();
 app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Wakes the free container; deliberately does not touch the database.
+app.MapMethods("/health", ["GET", "HEAD"], () => Results.Ok(new { status = "ok" }));
 
 app.MapStaticAssets();
 

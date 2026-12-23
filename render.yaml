@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: footballbooking
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    rootDir: .
+    dockerContext: .
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - Dockerfile
+        - .dockerignore
+        - NuGet.Config
+        - package.json
+        - package-lock.json
+        - src/**
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: BEHIND_PROXY
+        value: "true"
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: football_booking
+      - key: DB_SSL
+        value: "true"
+      - key: SEED_OWNER_ON_STARTUP
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SeedOwner__Email
+        sync: false
+      - key: SeedOwner__Password
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false

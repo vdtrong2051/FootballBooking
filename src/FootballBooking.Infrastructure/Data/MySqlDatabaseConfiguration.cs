@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using MySqlConnector;
 
 namespace FootballBooking.Infrastructure.Data;
 
@@ -8,9 +9,33 @@ internal static class MySqlDatabaseConfiguration
     private const string ConnectionStringName = "DefaultConnection";
 
     public static string GetConnectionString(IConfiguration configuration)
-        => configuration.GetConnectionString(ConnectionStringName)
+        => BuildFromEnvironment(configuration)
+            ?? configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException(
                 $"Thiếu connection string '{ConnectionStringName}'. Hãy cấu hình MySQL bằng appsettings, user secrets hoặc biến môi trường.");
+
+    /// <summary>DB_HOST and friends win over the connection string, so the same image runs on Render and in compose.</summary>
+    private static string? BuildFromEnvironment(IConfiguration configuration)
+    {
+        var host = configuration["DB_HOST"];
+        if (string.IsNullOrWhiteSpace(host)) return null;
+
+        return new MySqlConnectionStringBuilder
+        {
+            Server = host.Trim(),
+            Port = configuration.GetValue<uint?>("DB_PORT") ?? 3306,
+            Database = Required("DB_NAME"),
+            UserID = Required("DB_USER"),
+            Password = Required("DB_PASSWORD"),
+            // VerifyFull also checks the certificate and host name; TiDB Cloud uses a public CA.
+            SslMode = configuration.GetValue<bool>("DB_SSL") ? MySqlSslMode.VerifyFull : MySqlSslMode.Preferred
+        }.ConnectionString;
+
+        string Required(string key)
+            => configuration[key] is { Length: > 0 } value
+                ? value
+                : throw new InvalidOperationException($"Đã đặt DB_HOST nhưng thiếu biến môi trường {key}.");
+    }
 
     public static Version ParseServerVersion(string value)
     {
