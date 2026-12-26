@@ -32,7 +32,7 @@ public sealed record ReportFieldCapacityDto(string FieldName, int DayOfWeek, boo
 
 public sealed record ReportFieldBlockDto(string FieldName, DateOnly BlockDate, int StartMinute, int EndMinute, string Reason);
 
-public sealed record SummaryMetricDto(string Label, string Value, string Note, string Tone);
+public sealed record SummaryMetricDto(string Label, string Value, string Note, string Tone, string Icon = "chart-bar");
 
 public sealed record DailyReportPointDto(DateOnly Date, long RevenueAmount, int BookingCount);
 

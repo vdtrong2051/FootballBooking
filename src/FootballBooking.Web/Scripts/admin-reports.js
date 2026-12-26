@@ -8,19 +8,99 @@ const palette = {
   danger: { border: "#dc2626", background: "rgba(220, 38, 38, 0.24)" }
 };
 
-const formatValue = (value) => {
-  const num = Number(value) || 0;
-  if (Math.abs(num) >= 1000) {
-    return `${num.toLocaleString("vi-VN")} ₫`;
+const resolveChartKind = (canvas, payload) => {
+  const explicit = canvas.dataset.chartKind;
+  if (explicit === "currency" || explicit === "count" || explicit === "percent") {
+    return explicit;
   }
 
-  return num.toLocaleString("vi-VN");
+  const url = String(canvas.dataset.chartUrl || "");
+  if (url.includes("/bookings")) return "count";
+  if (url.includes("/utilization")) return "percent";
+
+  const firstDataset = payload?.datasets?.[0];
+  if (firstDataset?.type === "waterfall" || Array.isArray(firstDataset?.waterfallSteps)) {
+    return "currency";
+  }
+
+  return "currency";
 };
 
-const formatSignedValue = (value) => {
+const formatCurrency = (value) => {
+  const num = Number(value) || 0;
+  return `${num.toLocaleString("vi-VN")} ₫`;
+};
+
+const formatValueByKind = (value, kind) => {
+  const num = Number(value) || 0;
+  if (kind === "count") {
+    return Math.round(num).toLocaleString("vi-VN");
+  }
+  if (kind === "percent") {
+    return `${num.toLocaleString("vi-VN")}%`;
+  }
+  return formatCurrency(num);
+};
+
+const formatTickByKind = (value, kind) => {
+  const num = Number(value);
+  if (!Number.isFinite(num) || !Number.isInteger(num)) {
+    return "";
+  }
+  return formatValueByKind(num, kind);
+};
+
+const formatSignedValue = (value, kind) => {
   const num = Number(value) || 0;
   const prefix = num > 0 ? "+" : "";
-  return `${prefix}${formatValue(num)}`;
+  return `${prefix}${formatValueByKind(num, kind)}`;
+};
+
+const hasChartData = (payload) => {
+  if (!payload || !Array.isArray(payload.labels) || payload.labels.length === 0) {
+    return false;
+  }
+  if (!Array.isArray(payload.datasets) || payload.datasets.length === 0) {
+    return false;
+  }
+
+  return payload.datasets.some((dataset) => {
+    if (Array.isArray(dataset.waterfallSteps) && dataset.waterfallSteps.length > 0) {
+      return dataset.waterfallSteps.some((step) => {
+        const delta = Number(step?.delta ?? 0);
+        const start = Number(step?.start ?? 0);
+        const end = Number(step?.end ?? 0);
+        return (Number.isFinite(delta) && delta !== 0)
+          || (Number.isFinite(start) && start !== 0)
+          || (Number.isFinite(end) && end !== 0);
+      });
+    }
+
+    if (!Array.isArray(dataset.data) || dataset.data.length === 0) {
+      return false;
+    }
+
+    return dataset.data.some((val) => {
+      const num = Number(val ?? 0);
+      return Number.isFinite(num) && num !== 0;
+    });
+  });
+};
+
+const ensureEmptyElement = (canvas) => {
+  const section = canvas.closest("section");
+  const existing = section?.querySelector("[data-chart-empty]");
+  if (existing) {
+    return existing;
+  }
+
+  const created = document.createElement("div");
+  created.className = "fb4c-chart-empty";
+  created.setAttribute("data-chart-empty", "");
+  created.setAttribute("role", "status");
+  created.textContent = "Chưa có dữ liệu trong kỳ đã chọn.";
+  canvas.parentElement?.appendChild(created);
+  return created;
 };
 
 const buildWaterfallDataset = (dataset) => {
@@ -132,7 +212,9 @@ const toMonthlyPayload = (payload) => {
 
 const renderChart = async (canvas) => {
   const url = canvas.dataset.chartUrl;
-  const errorElement = canvas.closest("section")?.querySelector("[data-chart-error]");
+  const section = canvas.closest("section");
+  const errorElement = section?.querySelector("[data-chart-error]");
+  const emptyElement = section?.querySelector("[data-chart-empty]");
 
   try {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
@@ -142,6 +224,34 @@ const renderChart = async (canvas) => {
 
     const rawPayload = await response.json();
     const payload = canvas.dataset.chartMode === "quarter-monthly" ? toMonthlyPayload(rawPayload) : rawPayload;
+    const chartKind = resolveChartKind(canvas, payload);
+
+    if (!hasChartData(payload)) {
+      canvas.classList.add("hidden");
+      errorElement?.classList.add("hidden");
+      const emptyBox = emptyElement || ensureEmptyElement(canvas);
+      emptyBox?.classList.remove("hidden");
+      return;
+    }
+
+    canvas.classList.remove("hidden");
+    emptyElement?.classList.add("hidden");
+    errorElement?.classList.add("hidden");
+
+    const yScale = {
+      beginAtZero: true,
+      ticks: {
+        color: "#64748b",
+        precision: 0,
+        callback: (value) => formatTickByKind(value, chartKind)
+      },
+      grid: { color: "#e2e8f0" }
+    };
+
+    if (chartKind === "percent") {
+      yScale.suggestedMax = 100;
+    }
+
     new Chart(canvas, {
       data: {
         labels: payload.labels,
@@ -169,12 +279,15 @@ const renderChart = async (canvas) => {
                 if (Array.isArray(steps) && steps[context.dataIndex]) {
                   const step = steps[context.dataIndex];
                   if (step.isTotal) {
-                    return `${step.label}: ${formatValue(step.end)}`;
+                    return `${step.label}: ${formatValueByKind(step.end, chartKind)}`;
                   }
-                  return `${step.label}: ${formatSignedValue(step.delta)} (Lũy kế: ${formatValue(step.end)})`;
+                  return `${step.label}: ${formatSignedValue(step.delta, chartKind)} (Lũy kế: ${formatValueByKind(step.end, chartKind)})`;
                 }
 
-                return `${context.dataset.label}: ${formatValue(context.parsed.y)}`;
+                const formatted = formatValueByKind(context.parsed.y, chartKind);
+                return chartKind === "count"
+                  ? `${context.dataset.label}: ${formatted} lượt`
+                  : `${context.dataset.label}: ${formatted}`;
               }
             }
           }
@@ -184,11 +297,7 @@ const renderChart = async (canvas) => {
             ticks: { color: "#64748b", maxRotation: 0, autoSkip: true },
             grid: { color: "#e2e8f0" }
           },
-          y: {
-            beginAtZero: true,
-            ticks: { color: "#64748b", callback: formatValue },
-            grid: { color: "#e2e8f0" }
-          }
+          y: yScale
         }
       }
     });
