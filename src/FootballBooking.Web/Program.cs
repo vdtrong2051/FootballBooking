@@ -1,6 +1,7 @@
 using FootballBooking.Application;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Payments;
 using FootballBooking.Infrastructure;
 using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Identity;
@@ -97,6 +98,13 @@ if (shouldSeedDevelopmentData)
     await seedScope.ServiceProvider.GetRequiredService<DevelopmentCommerceSeeder>().SeedAsync();
     await seedScope.ServiceProvider.GetRequiredService<DevelopmentOperationsSeeder>().SeedAsync();
     return;
+}
+
+var payments = app.Services.GetRequiredService<PaymentOptions>();
+if (payments.EnableRealBankQr && !payments.HasBankAccount)
+{
+    app.Logger.LogWarning("VietQR and bank transfer stay hidden: Payments__BankBin must be 6 digits, "
+        + "Payments__AccountNumber 6-19 letters or digits, and Payments__AccountName must not be empty.");
 }
 
 if (behindProxy) app.UseForwardedHeaders();

@@ -27,12 +27,18 @@ Late transfers: `NeedsReconciliation` on attempt, **not** a booking confirmation
 
 ### Secrets and bank account
 
-```powershell
-cd E:\Projects\FootballBooking
-dotnet user-secrets set 'Payments:BankBin' '970436' --project src/FootballBooking.Web
-dotnet user-secrets set 'Payments:AccountNumber' '<your-real-bank-account>' --project src/FootballBooking.Web
-dotnet user-secrets set 'Payments:AccountName' '<your-account-name>' --project src/FootballBooking.Web
-```
+VietQR and bank transfer are offered only outside Development, and only when the account is complete.
+Set these as environment variables (Render → Environment), never in a committed file:
+
+| Variable | Value |
+|---|---|
+| `Payments__EnableRealBankQr` | `true` |
+| `Payments__BankBin` | 6-digit bank BIN |
+| `Payments__AccountNumber` | 6–19 letters or digits |
+| `Payments__AccountName` | Account holder, uppercase without accents |
+| `Payments__BankName` | Optional, shown to customers who type the transfer by hand |
+
+The transfer note is the booking code without dashes (`FB-261225-MUZP` → `FB261225MUZP`), because banks strip special characters. Staff see the same note in `/admin/payments`.
 
 VietQR image Quick Link: https://www.vietqr.io/qr-dong . The PNG is fetched by the browser from img.vietqr.io. The rendered QR is instructions **only**. No automatic bank confirmation.
 

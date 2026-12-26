@@ -24,12 +24,8 @@ public sealed class PaymentAttemptService(
         if ((method is PaymentMethod.MoMo or PaymentMethod.ZaloPay)
             && (!environment.IsDevelopment || !options.EnableDemoGateway))
             return PaymentAttemptResult.Fail("Ví điện tử chưa được kết nối; chỉ hỗ trợ sandbox nội bộ khi bật chế độ demo.");
-        var isLanDemo = environment.IsDevelopment && options.EnableLanDemo
-            && method == PaymentMethod.VietQr;
-        var realBankEnabled = !environment.IsDevelopment && options.EnableRealBankQr
-            && options.HasBankAccount;
-        if ((method is PaymentMethod.VietQr or PaymentMethod.BankTransfer) && !isLanDemo && !realBankEnabled)
-            return PaymentAttemptResult.Fail("Chưa bật thanh toán ngân hàng thật hoặc QR TEST LAN.");
+        if (!options.IsBankMethodAvailable(method, environment.IsDevelopment))
+            return PaymentAttemptResult.Fail("VietQR và chuyển khoản hiện chưa sử dụng được. Vui lòng chọn phương thức khác.");
 
         var referenceBooking = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (referenceBooking is null) return PaymentAttemptResult.Fail("Không tìm thấy booking.");

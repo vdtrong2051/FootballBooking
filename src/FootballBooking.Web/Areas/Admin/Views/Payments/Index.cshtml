@@ -60,7 +60,7 @@
                 @foreach (var attempt in gd2Attempts ?? Array.Empty<FootballBooking.Application.Payments.PaymentAttemptDto>())
                 {
                     <tr>
-                        <td class="py-3 pr-3"><a class="text-brand-800" href="/admin/bookings/@attempt.BookingId">@attempt.BookingCode</a><div class="text-xs text-muted">@attempt.RequestCode</div></td>
+                        <td class="py-3 pr-3"><a class="text-brand-800" href="/admin/bookings/@attempt.BookingId">@attempt.BookingCode</a><div class="text-xs text-muted">@(attempt.TransferContent is null ? attempt.RequestCode : $"Nội dung CK: {attempt.TransferContent}")</div></td>
                         <td class="py-3 pr-3">@attempt.Method</td>
                         <td class="py-3 pr-3">@FormatMoney(attempt.Amount)</td>
                         <td class="py-3 pr-3">@attempt.Status @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.NeedsReconciliation) { <strong class="text-red-700">Cần xử lý thủ công</strong> }</td>
