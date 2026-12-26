@@ -140,3 +140,16 @@
 @media(prefers-reduced-motion:reduce) {
   .fb4c-nav-link, .fb4c-site-link { transition:none !important; }
 }
+/* The same palette drives the legend and FullCalendar's explicit event colors. */
+.fb-calendar-event-warning { background-color:#fef3c7; border-color:#d97706; color:#78350f; }
+.fb-calendar-event-info { background-color:#dbeafe; border-color:#2563eb; color:#1e3a8a; }
+.fb-calendar-event-active { background-color:#ede9fe; border-color:#7c3aed; color:#4c1d95; }
+.fb-calendar-event-success { background-color:#dcfce7; border-color:#16a34a; color:#14532d; }
+.fb-calendar-event-danger { background-color:#fee2e2; border-color:#dc2626; color:#7f1d1d; }
+.fb-calendar-event-neutral { background-color:#e2e8f0; border-color:#64748b; color:#334155; }
+.fc .fc-bg-event.fb-calendar-event-neutral { opacity:1; }
+.fb-schedule-event-content { display:flex; flex-direction:column; min-width:0; line-height:1.2; padding:2px; overflow:hidden; }
+.fb-schedule-event-time { font-size:.7rem; }
+.fb-schedule-event-name { overflow-wrap:anywhere; font-size:.8rem; }
+.fb-schedule-event-detail { font-size:.68rem; opacity:.9; }
+@media (max-width:767px) { .fb-schedule-event-detail { display:none; } }

@@ -1,14 +1,12 @@
 @model CustomerBookingsViewModel
+@inject FootballBooking.Application.Common.Time.ISystemClock SystemClock
 @{
     Layout = "_AccountLayout";
     ViewData["Title"] = "Lịch đặt sân của tôi";
     ViewData["AccountSection"] = "bookings";
-    var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+    var today = VietnameseDisplay.BusinessDate(SystemClock.UtcNow);
 }
-@functions {
-    private static string Money(long amount) => $"{amount:N0}\u00A0₫";
-    private static string Clock(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 <section class="fb4b-bookings-panel fb-account-section">
     <p class="fb-account-kicker">Quản lý lịch đặt</p>
     <h2 class="fb-account-section-title mt-1">Lịch đặt sân</h2>
@@ -43,14 +41,14 @@
                     : booking.Status is BookingStatus.Cancelled or BookingStatus.Expired or BookingStatus.NoShow ? "cancelled"
                     : "upcoming";
                 var repeatDate = booking.BookingDate > today ? booking.BookingDate : today.AddDays(1);
-                var dateValue = System.Net.WebUtility.UrlEncode(repeatDate.ToString("dd/MM/yyyy"));
+                var dateValue = System.Net.WebUtility.UrlEncode(VietnameseDisplay.Date(repeatDate));
                 <article class="fb4b-booking-item py-5" data-booking-row data-booking-group="@group" data-booking-search="@($"{booking.BookingCode} {booking.FieldName}")">
                     <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-ink">@booking.FieldName</span><partial name="Partials/_StatusBadge" model='new StatusBadgeViewModel(BookingLabels.Status(booking.Status), BookingLabels.StatusTone(booking.Status))' /></div>
-                            <p class="mt-1 text-sm text-muted">@booking.BookingDate.ToString("dd/MM/yyyy") · @Clock(booking.StartMinute) – @Clock(booking.EndMinute)</p>
+                            <p class="mt-1 text-sm text-muted">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) – @VietnameseDisplay.Minute(booking.EndMinute)</p>
                             <p class="mt-1 text-xs text-muted">@booking.BookingCode · @BookingLabels.PaymentStatus(booking.PaymentStatus)</p>
-                            <p class="mt-2 text-sm font-semibold text-ink">@Money(booking.TotalAmount)</p>
+                            <p class="mt-2 text-sm font-semibold text-ink">@VietnameseDisplay.Money(booking.TotalAmount)</p>
                         </div>
                         <div class="flex flex-wrap gap-2 xl:justify-end">
                             <a class="fb-button fb-button-secondary" href="/booking/success/@booking.BookingCode">Chi tiết</a>

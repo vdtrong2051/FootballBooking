@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Common.Formatting;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
@@ -17,6 +19,7 @@ public sealed class BookingController(
     UserManager<ApplicationUser> userManager,
     PaymentOptions paymentOptions,
     PaymentEnvironment paymentEnvironment,
+    ISystemClock clock,
     BookingPolicyOptions? bookingPolicy = null,
     IFieldZoneService? zoneService = null) : Controller
 {
@@ -25,7 +28,10 @@ public sealed class BookingController(
         int? durationMinutes, CancellationToken cancellationToken, Guid? zoneId = null)
     {
         Response.Headers.CacheControl = "no-store";
-        var model = new BookingCreateViewModel();
+        var model = new BookingCreateViewModel
+        {
+            BookingDateText = VietnameseDisplay.Date(VietnameseDisplay.BusinessDate(clock.UtcNow).AddDays(1))
+        };
         await PopulateCreateModelAsync(model, cancellationToken);
         if (zoneId is not null && model.Zones.Any(x => x.Id == zoneId))
         {

@@ -13,7 +13,7 @@
         @foreach (var series in Model)
         {
             <a class="fb-card block p-4" href="/account/recurring/@series.Id">
-                <strong>Bắt đầu @series.FirstDate.ToString("dd/MM/yyyy")</strong>
+                <strong>Bắt đầu @VietnameseDisplay.Date(series.FirstDate)</strong>
                 <span class="ml-2 text-sm text-muted">@series.SuccessCount/@series.TotalCount buổi tạo thành công (mục tiêu @series.Weeks tuần)</span>
             </a>
         }

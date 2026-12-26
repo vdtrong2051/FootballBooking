@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Time;
+using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Domain.Bookings;
 
 namespace FootballBooking.Application.Reports;
@@ -52,10 +53,10 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
 
         var metrics = new[]
         {
-            new SummaryMetricDto("Doanh thu hôm nay", FormatMoney(todayRevenue), $"{completedAndActiveToday.Length} lượt đã ghi nhận", "success", "banknotes"),
-            new SummaryMetricDto(periodRevenueLabel, FormatMoney(monthRevenue), periodRevenueNote, "info", "chart-bar"),
+            new SummaryMetricDto("Doanh thu hôm nay", VietnameseDisplay.Money(todayRevenue), $"{completedAndActiveToday.Length} lượt đã ghi nhận", "success", "banknotes"),
+            new SummaryMetricDto(periodRevenueLabel, VietnameseDisplay.Money(monthRevenue), periodRevenueNote, "info", "chart-bar"),
             new SummaryMetricDto("Lượt đặt hôm nay", todayBookings.Length.ToString(CultureInfo.InvariantCulture), $"{todayBookings.Count(booking => booking.Status == BookingStatus.PendingPayment)} lượt chờ thanh toán", "active", "calendar"),
-            new SummaryMetricDto("Tiền còn thu", FormatMoney(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning", "credit-card"),
+            new SummaryMetricDto("Tiền còn thu", VietnameseDisplay.Money(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning", "credit-card"),
             new SummaryMetricDto("Tỷ lệ lấp đầy", $"{averageUtilization:0.#}%", "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
             new SummaryMetricDto("Hủy và không đến", $"{(cancelledCount + noShowCount) * 100m / totalCount:0.#}%", $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
         };
@@ -139,7 +140,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             var start = runningTotal;
             runningTotal += point.RevenueAmount;
             steps.Add(new WaterfallStepDto(
-                FormatDate(point.Date),
+                VietnameseDisplay.Date(point.Date),
                 point.RevenueAmount,
                 start,
                 runningTotal,
@@ -221,7 +222,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var bookings = await store.ListBookingsAsync(range.FromDate, range.EndExclusive, cancellationToken);
         var points = BuildDailyPoints(bookings, range);
         return new ChartDataDto(
-            points.Select(point => FormatDate(point.Date)).ToArray(),
+            points.Select(point => VietnameseDisplay.Date(point.Date)).ToArray(),
             [new ChartDatasetDto("Lượt đặt sân", "bar", points.Select(point => (long)point.BookingCount).ToArray(), "info")]);
     }
 
@@ -246,7 +247,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         foreach (var booking in bookings.OrderBy(booking => booking.BookingDate).ThenBy(booking => booking.StartMinute))
         {
             builder.AppendLine(string.Join(',', [
-                EscapeCsv(FormatDate(booking.BookingDate)),
+                EscapeCsv(VietnameseDisplay.Date(booking.BookingDate)),
                 EscapeCsv(booking.BookingCode),
                 EscapeCsv(booking.FieldName),
                 EscapeCsv(booking.CustomerName),
@@ -302,16 +303,16 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
 
         if (isMonthDashboard || isFullCalendarMonth)
         {
-            return ("Doanh thu tháng", $"Từ {FormatDate(range.FromDate)} đến {FormatDate(range.ToDate)}");
+            return ("Doanh thu tháng", $"Từ {VietnameseDisplay.Date(range.FromDate)} đến {VietnameseDisplay.Date(range.ToDate)}");
         }
 
         if (range.FromDate == range.ToDate)
         {
-            return ("Doanh thu trong ngày", $"Ngày {FormatDate(range.FromDate)}");
+            return ("Doanh thu trong ngày", $"Ngày {VietnameseDisplay.Date(range.FromDate)}");
         }
 
         var dayCount = range.ToDate.DayNumber - range.FromDate.DayNumber + 1;
-        return ($"Doanh thu {dayCount} ngày", $"Từ {FormatDate(range.FromDate)} đến {FormatDate(range.ToDate)}");
+        return ($"Doanh thu {dayCount} ngày", $"Từ {VietnameseDisplay.Date(range.FromDate)} đến {VietnameseDisplay.Date(range.ToDate)}");
     }
 
     private static IReadOnlyList<DailyReportPointDto> BuildDailyPoints(IEnumerable<ReportBookingRecordDto> bookings, ReportDateRange range)
@@ -386,12 +387,6 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
 
     private static long RemainingAmount(ReportBookingRecordDto booking)
         => Math.Max(0, booking.TotalAmount - booking.PaidAmount + booking.RefundedAmount);
-
-    private static string FormatDate(DateOnly date)
-        => date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-
-    private static string FormatMoney(long amount)
-        => amount.ToString("N0", CultureInfo.InvariantCulture).Replace(",", ".") + " ₫";
 
     private static string EscapeCsv(string value)
     {

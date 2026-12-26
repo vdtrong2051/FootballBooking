@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Application.Fields;
 using FootballBooking.Domain.Bookings;
 
@@ -12,7 +13,7 @@ public sealed class BookingCreateViewModel
     public Guid FieldId { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập ngày đặt sân.")]
-    public string BookingDateText { get; set; } = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddDays(1).DateTime).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    public string BookingDateText { get; set; } = string.Empty;
 
     [Range(0, 1439, ErrorMessage = "Vui lòng chọn khung giờ trống.")]
     public int StartMinute { get; set; } = -1;
@@ -259,11 +260,11 @@ public sealed class PromotionFormViewModel
 
     [Required(ErrorMessage = "Vui lòng nhập thời gian bắt đầu.")]
     [Display(Name = "Bắt đầu")]
-    public string StartsAtText { get; set; } = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+    public string StartsAtText { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập thời gian kết thúc.")]
     [Display(Name = "Kết thúc")]
-    public string EndsAtText { get; set; } = DateTimeOffset.UtcNow.AddMonths(1).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+    public string EndsAtText { get; set; } = string.Empty;
 
     [Range(0, int.MaxValue, ErrorMessage = "Tổng lượt dùng không được âm.")]
     [Display(Name = "Tổng lượt dùng")]
@@ -276,15 +277,9 @@ public sealed class PromotionFormViewModel
     [Display(Name = "Đang áp dụng")]
     public bool IsActive { get; set; } = true;
 
-    public DateTimeOffset? ParseStartsAt()
-        => DateTimeOffset.TryParse(StartsAtText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var value)
-            ? value.ToUniversalTime()
-            : null;
+    public DateTimeOffset? ParseStartsAt() => VietnameseDisplay.ParseBusinessInput(StartsAtText);
 
-    public DateTimeOffset? ParseEndsAt()
-        => DateTimeOffset.TryParse(EndsAtText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var value)
-            ? value.ToUniversalTime()
-            : null;
+    public DateTimeOffset? ParseEndsAt() => VietnameseDisplay.ParseBusinessInput(EndsAtText);
 
     public long ToDiscountValue()
         => DiscountType == PromoDiscountType.Percentage
@@ -301,8 +296,8 @@ public sealed class PromotionFormViewModel
             DiscountValueInput = promotion.DiscountType == PromoDiscountType.Percentage ? promotion.DiscountValue / 100m : promotion.DiscountValue,
             MaximumDiscountAmount = promotion.MaximumDiscountAmount,
             MinimumOrderAmount = promotion.MinimumOrderAmount,
-            StartsAtText = promotion.StartsAtUtc.ToLocalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
-            EndsAtText = promotion.EndsAtUtc.ToLocalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+            StartsAtText = VietnameseDisplay.BusinessInput(promotion.StartsAtUtc),
+            EndsAtText = VietnameseDisplay.BusinessInput(promotion.EndsAtUtc),
             TotalUsageLimit = promotion.TotalUsageLimit,
             PerPhoneUsageLimit = promotion.PerPhoneUsageLimit,
             IsActive = promotion.IsActive
@@ -319,7 +314,7 @@ public sealed class AdminScheduleViewModel
     public IReadOnlyList<FieldSummaryDto> Fields { get; set; } = [];
     public IReadOnlyList<AdminScheduleWorkItemViewModel> WorkItems { get; set; } = [];
     public Guid? FieldId { get; set; }
-    public string InitialDateText { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string InitialDateText { get; set; } = string.Empty;
     public BookingStatus? Status { get; set; }
 }
 

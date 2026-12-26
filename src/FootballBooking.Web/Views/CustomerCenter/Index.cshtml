@@ -4,9 +4,7 @@
     ViewData["Title"] = "Tổng quan tài khoản";
     ViewData["AccountSection"] = "overview";
 }
-@functions {
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 @if (TempData["SuccessMessage"] is string success)
 {
     <div class="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-800" role="status">@success</div>
@@ -47,7 +45,7 @@
             {
                 <div class="flex flex-wrap items-center justify-between gap-3 py-4">
                     <div class="min-w-0"><div class="font-semibold text-ink">@booking.FieldName <span class="ml-2 text-xs font-normal text-muted">@booking.BookingCode</span></div>
-                        <p class="mt-1 text-sm text-muted">@booking.BookingDate.ToString("dd/MM/yyyy") · @FormatMinute(booking.StartMinute) – @FormatMinute(booking.EndMinute) · @BookingLabels.Status(booking.Status)</p></div>
+                        <p class="mt-1 text-sm text-muted">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) – @VietnameseDisplay.Minute(booking.EndMinute) · @BookingLabels.Status(booking.Status)</p></div>
                     <a class="fb-button fb-button-secondary" href="/booking/success/@booking.BookingCode">Chi tiết</a>
                 </div>
             }

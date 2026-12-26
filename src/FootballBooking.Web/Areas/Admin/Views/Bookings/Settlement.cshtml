@@ -3,10 +3,7 @@
 @{
     ViewData["Title"] = "Quyết toán";
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 
 <div class="space-y-5">
     <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
@@ -14,7 +11,7 @@
         <div class="min-w-0">
             <h1 class="break-words text-xl font-semibold text-ink sm:text-2xl">Phiếu quyết toán</h1>
             <p class="mt-1 break-words text-sm font-medium text-ink">@Model.Booking.BookingCode</p>
-            <p class="mt-1 text-sm text-muted">@Model.Booking.FieldName · @Model.Booking.BookingDate.ToString("dd/MM/yyyy") · @FormatMinute(Model.Booking.StartMinute) - @FormatMinute(Model.Booking.EndMinute)</p>
+            <p class="mt-1 text-sm text-muted">@Model.Booking.FieldName · @VietnameseDisplay.Date(Model.Booking.BookingDate) · @VietnameseDisplay.Minute(Model.Booking.StartMinute) - @VietnameseDisplay.Minute(Model.Booking.EndMinute)</p>
         </div>
         <a class="fb-button fb-button-secondary justify-center" href="/admin/bookings/@Model.Booking.Id">Quay lại booking</a>
     </div>
@@ -44,15 +41,15 @@
                     <tbody class="divide-y divide-line">
                         <tr>
                             <td class="py-2 pr-3 font-medium text-ink">Tiền sân</td>
-                            <td class="py-2 pr-3 text-muted">@FormatMinute(Model.Booking.StartMinute) - @FormatMinute(Model.Booking.EndMinute)</td>
-                            <td class="py-2 text-right font-medium text-ink">@FormatMoney(Model.Booking.CourtAmount)</td>
+                            <td class="py-2 pr-3 text-muted">@VietnameseDisplay.Minute(Model.Booking.StartMinute) - @VietnameseDisplay.Minute(Model.Booking.EndMinute)</td>
+                            <td class="py-2 text-right font-medium text-ink">@VietnameseDisplay.Money(Model.Booking.CourtAmount)</td>
                         </tr>
                         @foreach (var service in Model.Booking.ServiceLines)
                         {
                             <tr>
                                 <td class="py-2 pr-3 font-medium text-ink">@service.ServiceName</td>
-                                <td class="py-2 pr-3 text-muted">@service.Quantity @service.UnitName × @FormatMoney(service.UnitPrice)</td>
-                                <td class="py-2 text-right font-medium text-ink">@FormatMoney(service.LineTotal)</td>
+                                <td class="py-2 pr-3 text-muted">@service.Quantity @service.UnitName × @VietnameseDisplay.Money(service.UnitPrice)</td>
+                                <td class="py-2 text-right font-medium text-ink">@VietnameseDisplay.Money(service.LineTotal)</td>
                             </tr>
                         }
                         @if (Model.Booking.DiscountAmount > 0)
@@ -60,19 +57,19 @@
                             <tr>
                                 <td class="py-2 pr-3 font-medium text-ink">Khuyến mãi</td>
                                 <td class="py-2 pr-3 text-muted">@(Model.Booking.PromoCodeSnapshot ?? "Đã áp dụng")</td>
-                                <td class="py-2 text-right font-medium text-red-700">-@FormatMoney(Model.Booking.DiscountAmount)</td>
+                                <td class="py-2 text-right font-medium text-red-700">@VietnameseDisplay.Discount(Model.Booking.DiscountAmount)</td>
                             </tr>
                         }
                         @foreach (var charge in Model.Booking.ExtraCharges ?? [])
                         {
-                            <tr><td class="py-2 pr-3 font-medium">@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Phụ phí quá giờ")</td><td class="py-2 pr-3 text-muted">@charge.Note</td><td class="py-2 text-right">@FormatMoney(charge.Amount)</td></tr>
+                            <tr><td class="py-2 pr-3 font-medium">@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Phụ phí quá giờ")</td><td class="py-2 pr-3 text-muted">@charge.Note</td><td class="py-2 text-right">@VietnameseDisplay.Money(charge.Amount)</td></tr>
                         }
                     </tbody>
                     <tfoot class="border-t border-line text-sm">
-                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Tổng phải thu</td><td class="py-2 text-right font-semibold text-ink">@FormatMoney(Model.Booking.TotalAmount)</td></tr>
-                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Đã thu</td><td class="py-2 text-right font-semibold text-brand-900">@FormatMoney(Model.Booking.PaidAmount)</td></tr>
-                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Đã hoàn</td><td class="py-2 text-right font-semibold text-ink">@FormatMoney(Model.Booking.RefundedAmount)</td></tr>
-                        <tr><td class="py-3 pr-3 text-base font-semibold text-ink" colspan="2">Còn thu</td><td class="py-3 text-right text-base font-semibold @(Model.Booking.RemainingAmount > 0 ? "text-amber-700" : "text-green-700")">@FormatMoney(Model.Booking.RemainingAmount)</td></tr>
+                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Tổng phải thu</td><td class="py-2 text-right font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.TotalAmount)</td></tr>
+                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Đã thu</td><td class="py-2 text-right font-semibold text-brand-900">@VietnameseDisplay.Money(Model.Booking.PaidAmount)</td></tr>
+                        <tr><td class="py-2 pr-3 text-muted" colspan="2">Đã hoàn</td><td class="py-2 text-right font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.RefundedAmount)</td></tr>
+                        <tr><td class="py-3 pr-3 text-base font-semibold text-ink" colspan="2">Còn thu</td><td class="py-3 text-right text-base font-semibold @(Model.Booking.RemainingAmount > 0 ? "text-amber-700" : "text-green-700")">@VietnameseDisplay.Money(Model.Booking.RemainingAmount)</td></tr>
                     </tfoot>
                 </table>
             </div>
@@ -80,16 +77,16 @@
             <div class="mt-4 space-y-3 sm:hidden">
                 <div class="rounded-ui border border-line p-3">
                     <div class="flex items-start justify-between gap-3">
-                        <div><p class="font-medium text-ink">Tiền sân</p><p class="mt-1 text-sm text-muted">@FormatMinute(Model.Booking.StartMinute) - @FormatMinute(Model.Booking.EndMinute)</p></div>
-                        <p class="shrink-0 font-semibold text-ink">@FormatMoney(Model.Booking.CourtAmount)</p>
+                        <div><p class="font-medium text-ink">Tiền sân</p><p class="mt-1 text-sm text-muted">@VietnameseDisplay.Minute(Model.Booking.StartMinute) - @VietnameseDisplay.Minute(Model.Booking.EndMinute)</p></div>
+                        <p class="shrink-0 font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.CourtAmount)</p>
                     </div>
                 </div>
                 @foreach (var service in Model.Booking.ServiceLines)
                 {
                     <div class="rounded-ui border border-line p-3">
                         <div class="flex items-start justify-between gap-3">
-                            <div><p class="font-medium text-ink">@service.ServiceName</p><p class="mt-1 text-sm text-muted">@service.Quantity @service.UnitName × @FormatMoney(service.UnitPrice)</p></div>
-                            <p class="shrink-0 font-semibold text-ink">@FormatMoney(service.LineTotal)</p>
+                            <div><p class="font-medium text-ink">@service.ServiceName</p><p class="mt-1 text-sm text-muted">@service.Quantity @service.UnitName × @VietnameseDisplay.Money(service.UnitPrice)</p></div>
+                            <p class="shrink-0 font-semibold text-ink">@VietnameseDisplay.Money(service.LineTotal)</p>
                         </div>
                     </div>
                 }
@@ -98,19 +95,19 @@
                     <div class="rounded-ui border border-line p-3">
                         <div class="flex items-start justify-between gap-3">
                             <div><p class="font-medium text-ink">Khuyến mãi</p><p class="mt-1 text-sm text-muted">@(Model.Booking.PromoCodeSnapshot ?? "Đã áp dụng")</p></div>
-                            <p class="shrink-0 font-semibold text-red-700">-@FormatMoney(Model.Booking.DiscountAmount)</p>
+                            <p class="shrink-0 font-semibold text-red-700">@VietnameseDisplay.Discount(Model.Booking.DiscountAmount)</p>
                         </div>
                     </div>
                 }
                 @foreach (var charge in Model.Booking.ExtraCharges ?? [])
                 {
-                    <div class="rounded-ui border border-line p-3 text-sm"><div class="flex justify-between gap-3"><span>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Phụ phí quá giờ") — @charge.Note</span><strong>@FormatMoney(charge.Amount)</strong></div></div>
+                    <div class="rounded-ui border border-line p-3 text-sm"><div class="flex justify-between gap-3"><span>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Phụ phí quá giờ") — @charge.Note</span><strong>@VietnameseDisplay.Money(charge.Amount)</strong></div></div>
                 }
                 <div class="rounded-ui bg-slate-50 p-3 text-sm">
-                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Tổng phải thu</span><span class="font-semibold text-ink">@FormatMoney(Model.Booking.TotalAmount)</span></div>
-                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Đã thu</span><span class="font-semibold text-brand-900">@FormatMoney(Model.Booking.PaidAmount)</span></div>
-                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Đã hoàn</span><span class="font-semibold text-ink">@FormatMoney(Model.Booking.RefundedAmount)</span></div>
-                    <div class="mt-2 flex justify-between gap-3 border-t border-line pt-3 text-base"><span class="font-semibold text-ink">Còn thu</span><span class="font-semibold @(Model.Booking.RemainingAmount > 0 ? "text-amber-700" : "text-green-700")">@FormatMoney(Model.Booking.RemainingAmount)</span></div>
+                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Tổng phải thu</span><span class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.TotalAmount)</span></div>
+                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Đã thu</span><span class="font-semibold text-brand-900">@VietnameseDisplay.Money(Model.Booking.PaidAmount)</span></div>
+                    <div class="flex justify-between gap-3 py-1"><span class="text-muted">Đã hoàn</span><span class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.RefundedAmount)</span></div>
+                    <div class="mt-2 flex justify-between gap-3 border-t border-line pt-3 text-base"><span class="font-semibold text-ink">Còn thu</span><span class="font-semibold @(Model.Booking.RemainingAmount > 0 ? "text-amber-700" : "text-green-700")">@VietnameseDisplay.Money(Model.Booking.RemainingAmount)</span></div>
                 </div>
             </div>
         </section>
@@ -148,9 +145,9 @@
             @if (Model.Booking.Session is { } session)
             {
                 <div class="mt-4 rounded-ui bg-slate-50 p-3 text-sm">
-                    <p>Check-in: @session.CheckedInAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</p>
-                    <p>Bắt đầu: @(session.StartedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa bắt đầu")</p>
-                    <p>Kết thúc: @(session.EndedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa kết thúc")</p>
+                    <p>Check-in: @VietnameseDisplay.Timestamp(session.CheckedInAtUtc)</p>
+                    <p>Bắt đầu: @(VietnameseDisplay.Timestamp(session.StartedAtUtc) ?? "Chưa bắt đầu")</p>
+                    <p>Kết thúc: @(VietnameseDisplay.Timestamp(session.EndedAtUtc) ?? "Chưa kết thúc")</p>
                     <p>Quá giờ: @session.OvertimeMinutes phút, tính phí @session.BilledOvertimeMinutes phút</p>
                 </div>
             }
@@ -177,8 +174,8 @@
                 @foreach (var payment in Model.Booking.Payments)
                 {
                     <div class="rounded-ui border border-line p-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-medium text-ink">@BookingLabels.PaymentRecordType(payment.PaymentType) · @BookingLabels.PaymentMethod(payment.Method)</span><span class="font-semibold text-brand-900">@FormatMoney(payment.Amount)</span></div>
-                        <p class="mt-1 text-xs text-muted">@BookingLabels.PaymentRecordStatus(payment.Status) · @(payment.ProcessedAtUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? payment.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</p>
+                        <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-medium text-ink">@BookingLabels.PaymentRecordType(payment.PaymentType) · @BookingLabels.PaymentMethod(payment.Method)</span><span class="font-semibold text-brand-900">@VietnameseDisplay.Money(payment.Amount)</span></div>
+                        <p class="mt-1 text-xs text-muted">@BookingLabels.PaymentRecordStatus(payment.Status) · @(VietnameseDisplay.Timestamp(payment.ProcessedAtUtc) ?? VietnameseDisplay.Timestamp(payment.CreatedAtUtc))</p>
                         @if (!string.IsNullOrWhiteSpace(payment.Note))
                         {
                             <p class="mt-2 text-sm text-muted">@payment.Note</p>

@@ -2,10 +2,7 @@
 @{
     ViewData["Title"] = "Thanh toán";
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 
 <section class="fb4c-payment-panel fb-card p-4">
     <h1 class="text-xl font-semibold text-ink">Thanh toán</h1>
@@ -29,9 +26,9 @@
                         <td data-label="Mã đặt sân" class="py-2 pr-3 whitespace-nowrap"><a class="font-medium text-brand-800 hover:text-brand-900" href="/admin/bookings/@booking.Id">@booking.BookingCode</a></td>
                         <td data-label="Khách hàng" class="py-2 pr-3">@booking.CustomerName</td>
                         <td data-label="Sân" class="py-2 pr-3 whitespace-nowrap text-muted">@booking.FieldName</td>
-                        <td data-label="Ngày giờ" class="py-2 pr-3 whitespace-nowrap text-muted">@booking.BookingDate.ToString("dd/MM/yyyy") · @FormatMinute(booking.StartMinute) - @FormatMinute(booking.EndMinute)</td>
+                        <td data-label="Ngày giờ" class="py-2 pr-3 whitespace-nowrap text-muted">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
                         <td data-label="Thanh toán" class="py-2 pr-3 whitespace-nowrap">@BookingLabels.PaymentStatus(booking.PaymentStatus)</td>
-                        <td data-label="Tổng tiền" class="fb4c-money py-2 text-right font-medium text-ink">@FormatMoney(booking.TotalAmount)</td>
+                        <td data-label="Tổng tiền" class="fb4c-money py-2 text-right font-medium text-ink">@VietnameseDisplay.Money(booking.TotalAmount)</td>
                     </tr>
                 }
             </tbody>
@@ -55,15 +52,15 @@
     }
     <div class="mt-4 overflow-x-auto">
         <table class="min-w-full text-left text-sm">
-            <thead><tr class="border-b border-line"><th class="py-2 pr-3">Booking</th><th class="py-2 pr-3">Phương thức</th><th class="py-2 pr-3">Số tiền</th><th class="py-2 pr-3">Trạng thái</th><th class="py-2">Xử lý</th></tr></thead>
+            <thead><tr class="border-b border-line"><th class="py-2 pr-3">Mã đặt sân</th><th class="py-2 pr-3">Phương thức</th><th class="py-2 pr-3">Số tiền</th><th class="py-2 pr-3">Trạng thái</th><th class="py-2">Xử lý</th></tr></thead>
             <tbody class="divide-y divide-line">
                 @foreach (var attempt in gd2Attempts ?? Array.Empty<FootballBooking.Application.Payments.PaymentAttemptDto>())
                 {
                     <tr>
                         <td class="py-3 pr-3"><a class="text-brand-800" href="/admin/bookings/@attempt.BookingId">@attempt.BookingCode</a><div class="text-xs text-muted">@(attempt.TransferContent is null ? attempt.RequestCode : $"Nội dung CK: {attempt.TransferContent}")</div></td>
-                        <td class="py-3 pr-3">@attempt.Method</td>
-                        <td class="py-3 pr-3">@FormatMoney(attempt.Amount)</td>
-                        <td class="py-3 pr-3">@attempt.Status @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.NeedsReconciliation) { <strong class="text-red-700">Cần xử lý thủ công</strong> }</td>
+                        <td class="py-3 pr-3">@BookingLabels.PaymentMethod(attempt.Method)</td>
+                        <td class="py-3 pr-3">@VietnameseDisplay.Money(attempt.Amount)</td>
+                        <td class="py-3 pr-3">@BookingLabels.PaymentAttemptStatus(attempt.Status) @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.NeedsReconciliation) { <strong class="text-red-700">Cần xử lý thủ công</strong> }</td>
                         <td class="py-3">
                             @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.Pending)
                             {

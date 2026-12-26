@@ -5,9 +5,7 @@
 }
 
 @functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫/giờ", amount).Replace(",", ".");
-    private static string FormatMinute(int? minute) => minute is null ? "--:--" : $"{minute.Value / 60:00}:{minute.Value % 60:00}";
-    private static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy");
+
     private static string DayName(int day) => day switch
     {
         0 => "Chủ nhật",
@@ -88,7 +86,7 @@
                 {
                     <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                         <span class="font-medium">@DayName(hour.DayOfWeek)</span>
-                        <span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{FormatMinute(hour.OpenMinute)} - {FormatMinute(hour.CloseMinute)}")</span>
+                        <span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{VietnameseDisplay.Minute(hour.OpenMinute)} - {VietnameseDisplay.Minute(hour.CloseMinute)}")</span>
                     </div>
                 }
             </div>
@@ -104,8 +102,8 @@
                         {
                             <tr>
                                 <td>@rule.Name</td>
-                                <td>@FormatMinute(rule.StartMinute) - @FormatMinute(rule.EndMinute)</td>
-                                <td>@FormatMoney(rule.PricePerHour)</td>
+                                <td>@VietnameseDisplay.Minute(rule.StartMinute) - @VietnameseDisplay.Minute(rule.EndMinute)</td>
+                                <td>@(VietnameseDisplay.Money(rule.PricePerHour) + "/giờ")</td>
                             </tr>
                         }
                     </tbody>
@@ -132,8 +130,8 @@
                             @foreach (var block in Model.Blocks)
                             {
                                 <tr>
-                                    <td>@FormatDate(block.BlockDate)</td>
-                                    <td>@FormatMinute(block.StartMinute) - @FormatMinute(block.EndMinute)</td>
+                                    <td>@VietnameseDisplay.Date(block.BlockDate)</td>
+                                    <td>@VietnameseDisplay.Minute(block.StartMinute) - @VietnameseDisplay.Minute(block.EndMinute)</td>
                                     <td>@BlockTypeLabel(block.BlockType)</td>
                                     <td>@block.Reason</td>
                                 </tr>

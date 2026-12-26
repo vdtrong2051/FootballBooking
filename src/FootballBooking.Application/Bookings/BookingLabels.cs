@@ -1,9 +1,25 @@
 using FootballBooking.Domain.Bookings;
+using FootballBooking.Domain.Payments;
+using FootballBooking.Application.Common.Formatting;
 
 namespace FootballBooking.Application.Bookings;
 
 public static class BookingLabels
 {
+    public static string PromotionDiscount(PromoDiscountType type, long value)
+        => type == Domain.Bookings.PromoDiscountType.FixedAmount ? VietnameseDisplay.Money(value) : VietnameseDisplay.Percentage(value);
+
+    public static string PaymentAttemptStatus(PaymentAttemptStatus status) => status switch
+    {
+        Domain.Payments.PaymentAttemptStatus.Pending => "Chờ thanh toán",
+        Domain.Payments.PaymentAttemptStatus.Succeeded => "Đã xác minh",
+        Domain.Payments.PaymentAttemptStatus.Failed => "Thất bại",
+        Domain.Payments.PaymentAttemptStatus.Expired => "Hết hạn",
+        Domain.Payments.PaymentAttemptStatus.Cancelled => "Đã hủy",
+        Domain.Payments.PaymentAttemptStatus.NeedsReconciliation => "Cần đối soát",
+        _ => "Không rõ"
+    };
+
     public static string Status(BookingStatus status)
         => status switch
         {

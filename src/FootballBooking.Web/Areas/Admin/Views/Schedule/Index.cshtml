@@ -10,7 +10,8 @@
         BookingStatus.InProgress,
         BookingStatus.Completed,
         BookingStatus.Cancelled,
-        BookingStatus.NoShow
+        BookingStatus.NoShow,
+        BookingStatus.Expired
     };
 }
 
@@ -51,8 +52,11 @@
                 </select>
             </div>
             <div>
-                <label class="fb-label" for="date">Ngày xem lịch</label>
+                <label class="fb-label" id="schedule-date-label" for="date">Ngày xem lịch</label>
                 <input class="fb-input" id="date" name="date" type="date" value="@Model.InitialDateText" />
+                <input class="fb-input" id="schedule-date-display" type="text" inputmode="numeric"
+                       autocomplete="off" placeholder="dd/MM/yyyy" hidden
+                       value="@VietnameseDisplay.Date(DateOnly.ParseExact(Model.InitialDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
             </div>
             <div class="flex items-end gap-2">
                 <button class="fb-button fb-button-secondary justify-center" type="submit">Lọc lịch</button>
@@ -65,11 +69,11 @@
         <section class="fb4c-calendar-card order-2 fb-card p-4 min-[1120px]:order-1">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="fb4c-schedule-legend flex flex-wrap items-center gap-2">
-                    <span class="rounded-ui border border-amber-200 bg-amber-50 px-2 py-1 font-medium text-amber-800">Chờ cọc / đang sử dụng</span>
-                    <span class="rounded-ui border border-blue-200 bg-blue-50 px-2 py-1 font-medium text-blue-800">Đã xác nhận</span>
-                    <span class="rounded-ui border border-violet-200 bg-violet-50 px-2 py-1 font-medium text-violet-800">Khách đã đến</span>
-                    <span class="rounded-ui border border-green-200 bg-green-50 px-2 py-1 font-medium text-green-800">Đã hoàn thành</span>
-                    <span class="rounded-ui border border-slate-300 bg-slate-100 px-2 py-1 font-medium text-slate-700">Khách không đến / khóa sân</span>
+                    @foreach (var status in statuses)
+                    {
+                        <span class="rounded-ui border px-2 py-1 font-medium fb-calendar-event-@BookingLabels.ScheduleTone(status)">@BookingLabels.Status(status)</span>
+                    }
+                    <span class="rounded-ui border px-2 py-1 font-medium fb-calendar-event-neutral">Khóa sân</span>
                 </div>
                 <span class="text-muted">Mẹo: Bấm vào ô giờ trống trên lịch để tạo booking mới</span>
             </div>

@@ -1,4 +1,5 @@
 import Chart from "chart.js/auto";
+import display from "../wwwroot/js/display-format.js";
 
 const palette = {
   success: { border: "#15803d", background: "rgba(21, 128, 61, 0.24)" },
@@ -28,7 +29,7 @@ const resolveChartKind = (canvas, payload) => {
 
 const formatCurrency = (value) => {
   const num = Number(value) || 0;
-  return `${num.toLocaleString("vi-VN")} ₫`;
+  return display.money(num);
 };
 
 const formatValueByKind = (value, kind) => {

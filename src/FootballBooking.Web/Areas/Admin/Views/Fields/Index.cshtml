@@ -2,7 +2,7 @@
 @using FootballBooking.Domain.Fields
 
 @functions {
-    private static string FormatMoney(long? amount) => amount is null ? "Chưa có giá" : string.Format("{0:N0}\u00A0₫/giờ", amount).Replace(",", ".");
+    private static string NullablePrice(long? amount) => amount is null ? "Chưa có giá" : VietnameseDisplay.Money(amount.Value) + "/giờ";
     private static string StatusLabel(FieldStatus status) => status switch
     {
         FieldStatus.Active => "Đang hoạt động",
@@ -59,7 +59,7 @@
                             </td>
                             <td data-label="Khu" class="whitespace-nowrap">@(field.ZoneName ?? "Chưa phân khu")</td>
                             <td data-label="Loại" class="whitespace-nowrap">@field.FieldType</td>
-                            <td data-label="Giá từ" class="fb4c-money">@FormatMoney(field.PriceFrom)</td>
+                            <td data-label="Giá từ" class="fb4c-money">@NullablePrice(field.PriceFrom)</td>
                             <td data-label="Trạng thái" class="whitespace-nowrap"><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(StatusLabel(field.Status), StatusTone(field.Status))' /></td>
                             <td data-label="Thao tác" class="fb4c-actions-cell text-right">
                                 <div class="flex justify-end gap-2">

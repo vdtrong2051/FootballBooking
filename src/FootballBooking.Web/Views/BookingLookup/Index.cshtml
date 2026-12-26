@@ -3,10 +3,7 @@
 @{
     ViewData["Title"] = "Tra cứu đặt sân";
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 
 <section class="border-b border-line bg-white">
     <div class="fb-container py-8">
@@ -45,29 +42,29 @@
             <h2 class="font-semibold text-ink">@Model.Result.BookingCode</h2>
             <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt class="text-muted">Sân</dt><dd class="font-semibold text-ink">@Model.Result.FieldName</dd></div>
-                <div><dt class="text-muted">Ngày</dt><dd class="font-semibold text-ink">@Model.Result.BookingDate.ToString("dd/MM/yyyy")</dd></div>
-                <div><dt class="text-muted">Khung giờ</dt><dd class="font-semibold text-ink">@FormatMinute(Model.Result.StartMinute) - @FormatMinute(Model.Result.EndMinute)</dd></div>
+                <div><dt class="text-muted">Ngày</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Date(Model.Result.BookingDate)</dd></div>
+                <div><dt class="text-muted">Khung giờ</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Minute(Model.Result.StartMinute) - @VietnameseDisplay.Minute(Model.Result.EndMinute)</dd></div>
                 <div><dt class="text-muted">Trạng thái</dt><dd><partial name="Partials/_StatusBadge" model='new StatusBadgeViewModel(BookingLabels.Status(Model.Result.Status), BookingLabels.StatusTone(Model.Result.Status))' /></dd></div>
                 <div><dt class="text-muted">Thanh toán</dt><dd>@BookingLabels.PaymentStatus(Model.Result.PaymentStatus)</dd></div>
-                <div><dt class="text-muted">Tiền sân</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Result.CourtAmount)</dd></div>
-                <div><dt class="text-muted">Dịch vụ</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Result.ServiceAmount)</dd></div>
-                <div><dt class="text-muted">Khuyến mãi</dt><dd class="font-semibold text-ink">-@FormatMoney(Model.Result.DiscountAmount)</dd></div>
-                <div><dt class="text-muted">Đã thanh toán</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Result.PaidAmount)</dd></div>
-                <div><dt class="text-muted">Còn lại</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Result.RemainingAmount)</dd></div>
-                <div><dt class="text-muted">Tổng tiền</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Result.TotalAmount)</dd></div>
+                <div><dt class="text-muted">Tiền sân</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Result.CourtAmount)</dd></div>
+                <div><dt class="text-muted">Dịch vụ</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Result.ServiceAmount)</dd></div>
+                <div><dt class="text-muted">Khuyến mãi</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Discount(Model.Result.DiscountAmount)</dd></div>
+                <div><dt class="text-muted">Đã thanh toán</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Result.PaidAmount)</dd></div>
+                <div><dt class="text-muted">Còn lại</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Result.RemainingAmount)</dd></div>
+                <div><dt class="text-muted">Tổng tiền</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Result.TotalAmount)</dd></div>
             </dl>
             @if (Model.Result.Session is { } play)
             {
                 <section class="mt-5 rounded-ui border border-line p-3 text-sm">
                     <h3 class="font-semibold">Nhật ký nhận sân</h3>
-                    <p>Check-in: @play.CheckedInAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</p>
-                    <p>Bắt đầu thực tế: @(play.StartedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa bắt đầu")</p>
-                    <p>Kết thúc thực tế: @(play.EndedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa kết thúc")</p>
-                    <p>Quá giờ: @play.OvertimeMinutes phút · phụ phí @FormatMoney(play.OvertimeAmount)</p>
-                    <p>Quy tắc phí quá giờ: miễn @play.GraceMinutes phút, làm tròn @play.BillingStepMinutes phút theo giá @FormatMoney(play.OvertimeRatePerHour)/giờ; hệ thống chốt khi kết thúc.</p>
+                    <p>Check-in: @VietnameseDisplay.Timestamp(play.CheckedInAtUtc)</p>
+                    <p>Bắt đầu thực tế: @(VietnameseDisplay.Timestamp(play.StartedAtUtc) ?? "Chưa bắt đầu")</p>
+                    <p>Kết thúc thực tế: @(VietnameseDisplay.Timestamp(play.EndedAtUtc) ?? "Chưa kết thúc")</p>
+                    <p>Quá giờ: @play.OvertimeMinutes phút · phụ phí @VietnameseDisplay.Money(play.OvertimeAmount)</p>
+                    <p>Quy tắc phí quá giờ: miễn @play.GraceMinutes phút, làm tròn @play.BillingStepMinutes phút theo giá @VietnameseDisplay.Money(play.OvertimeRatePerHour)/giờ; hệ thống chốt khi kết thúc.</p>
                     @foreach (var charge in Model.Result.ExtraCharges ?? [])
                     {
-                        <p>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Quá giờ"): @FormatMoney(charge.Amount)</p>
+                        <p>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Quá giờ"): @VietnameseDisplay.Money(charge.Amount)</p>
                     }
                 </section>
             }
@@ -85,7 +82,7 @@
                         {
                             <div class="flex justify-between gap-3">
                                 <span class="text-muted">@service.ServiceName × @service.Quantity @service.UnitName</span>
-                                <span class="font-medium text-ink">@FormatMoney(service.LineTotal)</span>
+                                <span class="font-medium text-ink">@VietnameseDisplay.Money(service.LineTotal)</span>
                             </div>
                         }
                     </div>

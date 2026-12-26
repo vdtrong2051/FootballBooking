@@ -4,10 +4,7 @@
     ViewData["Title"] = "Đã nhận yêu cầu đặt sân";
     var selectedMethod = Model.Booking.PreferredPaymentMethod;
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 
 <section class="fb4b-success fb-container py-10">
     <div class="fb4b-success-card fb-card p-5">
@@ -15,37 +12,37 @@
         <dl class="fb4b-receipt-grid mt-5 grid gap-3 text-sm sm:grid-cols-2">
             <div><dt class="text-muted">Mã đặt sân</dt><dd class="font-semibold text-ink">@Model.Booking.BookingCode</dd></div>
             <div><dt class="text-muted">Sân</dt><dd class="font-semibold text-ink">@Model.Booking.FieldName</dd></div>
-            <div><dt class="text-muted">Ngày</dt><dd class="font-semibold text-ink">@Model.Booking.BookingDate.ToString("dd/MM/yyyy")</dd></div>
-            <div><dt class="text-muted">Khung giờ</dt><dd class="font-semibold text-ink">@FormatMinute(Model.Booking.StartMinute) - @FormatMinute(Model.Booking.EndMinute)</dd></div>
+            <div><dt class="text-muted">Ngày</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Date(Model.Booking.BookingDate)</dd></div>
+            <div><dt class="text-muted">Khung giờ</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Minute(Model.Booking.StartMinute) - @VietnameseDisplay.Minute(Model.Booking.EndMinute)</dd></div>
             <div><dt class="text-muted">Trạng thái</dt><dd><partial name="Partials/_StatusBadge" model='new StatusBadgeViewModel(BookingLabels.Status(Model.Booking.Status), BookingLabels.StatusTone(Model.Booking.Status))' /></dd></div>
             <div><dt class="text-muted">Thanh toán</dt><dd class="font-semibold text-ink">@BookingLabels.PaymentStatus(Model.Booking.PaymentStatus) (@BookingLabels.PaymentMethod(selectedMethod))</dd></div>
-            <div><dt class="text-muted">Tiền sân</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Booking.CourtAmount)</dd></div>
-            <div><dt class="text-muted">Dịch vụ</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Booking.ServiceAmount)</dd></div>
-            <div><dt class="text-muted">Khuyến mãi</dt><dd class="font-semibold text-ink">-@FormatMoney(Model.Booking.DiscountAmount)</dd></div>
-            <div><dt class="text-muted">Tổng tiền</dt><dd class="font-semibold text-ink">@FormatMoney(Model.Booking.TotalAmount)</dd></div>
-            <div><dt class="text-muted">Tiền cọc cần để xác nhận</dt><dd class="font-semibold text-brand-900">@FormatMoney(Model.DepositRequiredAmount)</dd></div>
+            <div><dt class="text-muted">Tiền sân</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.CourtAmount)</dd></div>
+            <div><dt class="text-muted">Dịch vụ</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.ServiceAmount)</dd></div>
+            <div><dt class="text-muted">Khuyến mãi</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Discount(Model.Booking.DiscountAmount)</dd></div>
+            <div><dt class="text-muted">Tổng tiền</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Money(Model.Booking.TotalAmount)</dd></div>
+            <div><dt class="text-muted">Tiền cọc cần để xác nhận</dt><dd class="font-semibold text-brand-900">@VietnameseDisplay.Money(Model.DepositRequiredAmount)</dd></div>
         </dl>
 
         @if (Model.Booking.Session is { } play)
         {
             <div class="mt-5 rounded-ui border border-line p-4 text-sm">
                 <h2 class="font-semibold text-ink">Thời gian sử dụng và chi phí thực tế</h2>
-                <p class="mt-2">Check-in: @play.CheckedInAtUtc.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm")</p>
-                <p>Bắt đầu: @(play.StartedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa bắt đầu")</p>
-                <p>Kết thúc: @(play.EndedAtUtc?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm") ?? "Chưa kết thúc")</p>
-                <p>Phụ phí quá giờ: @FormatMoney(play.OvertimeAmount)</p>
-                <p>Thông báo phí: miễn @play.GraceMinutes phút; mỗi @play.BillingStepMinutes phút tiếp theo tính theo giá @FormatMoney(play.OvertimeRatePerHour)/giờ, chốt khi kết thúc ca.</p>
+                <p class="mt-2">Check-in: @VietnameseDisplay.Timestamp(play.CheckedInAtUtc)</p>
+                <p>Bắt đầu: @(VietnameseDisplay.Timestamp(play.StartedAtUtc) ?? "Chưa bắt đầu")</p>
+                <p>Kết thúc: @(VietnameseDisplay.Timestamp(play.EndedAtUtc) ?? "Chưa kết thúc")</p>
+                <p>Phụ phí quá giờ: @VietnameseDisplay.Money(play.OvertimeAmount)</p>
+                <p>Thông báo phí: miễn @play.GraceMinutes phút; mỗi @play.BillingStepMinutes phút tiếp theo tính theo giá @VietnameseDisplay.Money(play.OvertimeRatePerHour)/giờ, chốt khi kết thúc ca.</p>
                 @foreach (var charge in Model.Booking.ExtraCharges ?? [])
                 {
-                    <p>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Quá giờ"): @FormatMoney(charge.Amount)</p>
+                    <p>@(charge.Kind == BookingExtraChargeKind.Extension ? "Gia hạn" : "Quá giờ"): @VietnameseDisplay.Money(charge.Amount)</p>
                 }
-                <p class="mt-2 font-semibold">Tổng sau phát sinh: @FormatMoney(Model.Booking.TotalAmount) — Còn thu: @FormatMoney(Model.Booking.RemainingAmount)</p>
+                <p class="mt-2 font-semibold">Tổng sau phát sinh: @VietnameseDisplay.Money(Model.Booking.TotalAmount) — Còn thu: @VietnameseDisplay.Money(Model.Booking.RemainingAmount)</p>
             </div>
         }
         <div class="mt-5 rounded-ui border border-brand-200 bg-brand-50/60 p-4">
             <h2 class="text-sm font-semibold text-ink">Hướng dẫn thanh toán qua @BookingLabels.PaymentMethod(selectedMethod)</h2>
             <p class="mt-1 text-sm text-muted">
-                Mã booking: <strong class="text-ink">@Model.Booking.BookingCode</strong> · Cọc cần thanh toán để giữ sân: <strong class="text-brand-900">@FormatMoney(Math.Max(0, Model.DepositRequiredAmount - Model.Booking.PaidAmount + Model.Booking.RefundedAmount))</strong>. Hãy chọn phương thức ở bước tiếp theo. Không chuyển tiền vào tài khoản demo.
+                Mã booking: <strong class="text-ink">@Model.Booking.BookingCode</strong> · Cọc cần thanh toán để giữ sân: <strong class="text-brand-900">@VietnameseDisplay.Money(Math.Max(0, Model.DepositRequiredAmount - Model.Booking.PaidAmount + Model.Booking.RefundedAmount))</strong>. Hãy chọn phương thức ở bước tiếp theo. Không chuyển tiền vào tài khoản demo.
             </p>
         </div>
 
@@ -58,7 +55,7 @@
                     {
                         <div class="flex justify-between gap-3">
                             <span class="text-muted">@service.ServiceName × @service.Quantity @service.UnitName</span>
-                            <span class="font-medium text-ink">@FormatMoney(service.LineTotal)</span>
+                            <span class="font-medium text-ink">@VietnameseDisplay.Money(service.LineTotal)</span>
                         </div>
                     }
                 </div>

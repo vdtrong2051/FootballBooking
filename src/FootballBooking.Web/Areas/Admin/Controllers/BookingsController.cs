@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Common.Formatting;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Web.ViewModels.Bookings;
@@ -14,7 +16,7 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/bookings")]
 [Authorize(Policy = "CanAccessBookings")]
-public sealed class BookingsController(IBookingService bookingService, IFieldService fieldService,
+public sealed class BookingsController(IBookingService bookingService, IFieldService fieldService, ISystemClock clock,
     BookingPolicyOptions? bookingPolicy = null,
     IBookingOperationsService? operations = null) : Controller
 {
@@ -41,7 +43,7 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     {
         var model = new BookingCreateViewModel
         {
-            BookingDateText = (DateOnly.TryParseExact(date, ["dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate) ? parsedDate : DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1))).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+            BookingDateText = VietnameseDisplay.Date(DateOnly.TryParseExact(date, ["dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate) ? parsedDate : VietnameseDisplay.BusinessDate(clock.UtcNow).AddDays(1)),
             StartMinute = startMinute is >= 360 and <= 1350 ? startMinute.Value : 1080,
             DurationMinutes = 60,
             FieldId = fieldId.GetValueOrDefault()
