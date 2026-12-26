@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Fields;
+using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.ViewModels.Bookings;
@@ -14,6 +15,8 @@ public sealed class BookingController(
     IBookingService bookingService,
     IFieldService fieldService,
     UserManager<ApplicationUser> userManager,
+    PaymentOptions paymentOptions,
+    PaymentEnvironment paymentEnvironment,
     BookingPolicyOptions? bookingPolicy = null,
     IFieldZoneService? zoneService = null) : Controller
 {
@@ -214,6 +217,12 @@ public sealed class BookingController(
         model.Fields = await fieldService.ListPublicFieldsAsync(cancellationToken);
         model.Zones = zoneService is null ? Array.Empty<FieldZoneDto>() : await zoneService.ListAsync(false, cancellationToken);
         await PopulateServicesAsync(model, cancellationToken);
+        model.UnavailablePaymentMethods = new[] { PaymentMethod.VietQr, PaymentMethod.BankTransfer }
+            .Where(method => !paymentOptions.IsBankMethodAvailable(method, paymentEnvironment.IsDevelopment)).ToArray();
+        if (model.UnavailablePaymentMethods.Contains(model.PreferredPaymentMethod))
+        {
+            model.PreferredPaymentMethod = PaymentMethod.Cash;
+        }
         if (model.FieldId == Guid.Empty && model.Fields.Count > 0)
         {
             model.FieldId = model.Fields[0].Id;

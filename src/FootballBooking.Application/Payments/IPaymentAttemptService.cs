@@ -6,7 +6,12 @@ namespace FootballBooking.Application.Payments;
 public sealed record PaymentAttemptDto(Guid Id, Guid BookingId, string BookingCode,
     PaymentMethod Method, long Amount, string RequestCode, PaymentAttemptStatus Status,
     DateTimeOffset ExpiresAtUtc, DateTimeOffset CreatedAtUtc,
-    string? ExternalReference, long? ReportedAmount);
+    string? ExternalReference, long? ReportedAmount)
+{
+    /// <summary>The transfer note to look for on the bank statement; null when no transfer is involved.</summary>
+    public string? TransferContent => Method is PaymentMethod.VietQr or PaymentMethod.BankTransfer
+        ? VietQrInstructions.TransferContent(BookingCode) : null;
+}
 
 public sealed record PaymentAttemptResult(bool Succeeded, string? Error, PaymentAttemptDto? Attempt)
 {

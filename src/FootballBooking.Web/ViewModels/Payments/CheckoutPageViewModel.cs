@@ -13,6 +13,7 @@ public sealed class CheckoutPageViewModel
     public string? LanDemoUrl { get; init; }
     public bool EnableLanDemo { get; init; }
     public bool BankConfigured { get; init; }
+    public string? BankName { get; init; }
     public string? BankAccountNumber { get; init; }
     public string? BankAccountName { get; init; }
     public bool EnableDemoGateway { get; init; }

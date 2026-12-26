@@ -44,6 +44,10 @@ public sealed class BookingCreateViewModel
     [Display(Name = "Phương thức thanh toán")]
     public PaymentMethod PreferredPaymentMethod { get; set; } = PaymentMethod.VietQr;
 
+    // Decided by the server on every request, never bound from the form.
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public IReadOnlyList<PaymentMethod> UnavailablePaymentMethods { get; set; } = [];
+
     public List<BookingServiceSelectionViewModel> Services { get; set; } = [];
     public IReadOnlyList<FieldSummaryDto> Fields { get; set; } = [];
     public Guid? ZoneId { get; set; }
@@ -143,9 +147,11 @@ public sealed class PaymentFormViewModel
     [Display(Name = "Hình thức")]
     public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
 
+    [StringLength(100, ErrorMessage = "Mã giao dịch tối đa 100 ký tự.")]
     [Display(Name = "Mã giao dịch")]
     public string? TransactionCode { get; set; }
 
+    [StringLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")]
     [Display(Name = "Ghi chú")]
     public string? Note { get; set; }
 }

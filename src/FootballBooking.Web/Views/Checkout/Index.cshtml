@@ -46,9 +46,12 @@
                 <div class="fb4b-method-grid mt-3 grid gap-3 sm:grid-cols-2">
                     @foreach (var method in new[] { PaymentMethod.VietQr, PaymentMethod.BankTransfer, PaymentMethod.Cash, PaymentMethod.Card, PaymentMethod.MoMo, PaymentMethod.ZaloPay })
                     {
-                        var unavailable = (method == PaymentMethod.VietQr && !(Model.EnableLanDemo || Model.BankConfigured))
-                            || (method == PaymentMethod.BankTransfer && !Model.BankConfigured)
-                            || ((method is PaymentMethod.MoMo or PaymentMethod.ZaloPay) && !Model.EnableDemoGateway);
+                        if ((method == PaymentMethod.VietQr && !(Model.EnableLanDemo || Model.BankConfigured))
+                            || (method == PaymentMethod.BankTransfer && !Model.BankConfigured))
+                        {
+                            continue;
+                        }
+                        var unavailable = ((method is PaymentMethod.MoMo or PaymentMethod.ZaloPay) && !Model.EnableDemoGateway);
                         <form method="post" action="/booking/pay/@Model.Booking.BookingCode/start">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="method" value="@method" />
@@ -66,7 +69,7 @@
                 }
                 else if (!Model.BankConfigured)
                 {
-                    <p class="mt-3 text-xs text-muted">Chưa bật QR TEST LAN hoặc thanh toán ngân hàng thật.</p>
+                    <p class="mt-3 text-sm text-muted">VietQR và chuyển khoản hiện chưa sử dụng được. Vui lòng chọn thanh toán tại sân.</p>
                 }
             </section>
         }
@@ -77,7 +80,19 @@
                 <h2 class="font-semibold text-ink">2. Hướng dẫn thanh toán đang chờ</h2>
                 <p class="mt-2 text-sm text-muted">Phương thức: @(Model.EnableLanDemo && active.Method == PaymentMethod.VietQr ? "QR TEST nội bộ (không chuyển tiền)" : FootballBooking.Web.ViewModels.Payments.CheckoutPageViewModel.MethodName(active.Method))</p>
                 <p class="mt-2 text-base font-semibold text-brand-900">Số tiền cọc của lần thanh toán này: @Money(active.Amount)</p>
-                <p class="mt-2 text-sm">Mã tham chiếu: <code class="font-semibold">@active.RequestCode</code></p>
+                @if (Model.BankConfigured && active.TransferContent is not null)
+                {
+                    <dl class="mt-3 space-y-2 rounded-ui border border-line p-3 text-sm">
+                        <div class="flex justify-between gap-3"><dt class="text-muted">Ngân hàng</dt><dd class="font-semibold">@Model.BankName</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-muted">Số tài khoản</dt><dd class="font-semibold">@Model.BankAccountNumber</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-muted">Chủ tài khoản</dt><dd class="font-semibold">@Model.BankAccountName</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-muted">Nội dung chuyển khoản</dt><dd class="font-semibold">@active.TransferContent</dd></div>
+                    </dl>
+                }
+                else
+                {
+                    <p class="mt-2 text-sm">Mã tham chiếu: <code class="font-semibold">@active.RequestCode</code></p>
+                }
                 @if (active.Method == PaymentMethod.VietQr && Model.EnableLanDemo && Model.LanDemoUrl is not null)
                 {
                     <div id="fb-lan-demo-qr" data-url="@Model.LanDemoUrl" class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
@@ -89,11 +104,11 @@
                 }
                 @if (active.Method == PaymentMethod.VietQr && Model.VietQrImageUrl is not null)
                 {
-                    <img class="fb4b-qr-image mt-4 max-w-full rounded-ui border border-line" loading="lazy" referrerpolicy="no-referrer" width="360" height="430" src="@Model.VietQrImageUrl" alt="VietQR chuyển khoản theo số tiền và mã tham chiếu" />
+                    <img class="fb4b-qr-image mt-4 max-w-full rounded-ui border border-line" loading="lazy" referrerpolicy="no-referrer" width="360" height="430" src="@Model.VietQrImageUrl" alt="Mã VietQR chuyển khoản tiền cọc với nội dung @active.TransferContent" />
                 }
                 @if (Model.BankConfigured && (active.Method is PaymentMethod.BankTransfer or PaymentMethod.VietQr))
                 {
-                    <p class="mt-3 text-sm text-muted">Ngân hàng nhận tiền: @Model.BankAccountName · STK @Model.BankAccountNumber. Chuyển đúng số tiền và mã tham chiếu.</p>
+                    <p class="mt-3 text-sm text-muted">Chuyển đúng số tiền và nội dung ở trên để nhân viên nhận ra khoản tiền của bạn.</p>
                     <p class="mt-2 rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Sau khi chuyển khoản, nhân viên phải kiểm tra giao dịch trong ngân hàng rồi mới xác nhận. Không gửi ảnh chụp giao dịch làm bằng chứng tự động.</p>
                 }
                 @if (active.Method is PaymentMethod.Cash or PaymentMethod.Card)
