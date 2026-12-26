@@ -1,4 +1,6 @@
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Common.Formatting;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Web.ViewModels.Bookings;
 using FootballBooking.Web.ViewModels.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +11,7 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/promotions")]
 [Authorize(Policy = "CanManageCatalog")]
-public sealed class PromotionsController(IBookingService bookingService) : Controller
+public sealed class PromotionsController(IBookingService bookingService, ISystemClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -31,7 +33,11 @@ public sealed class PromotionsController(IBookingService bookingService) : Contr
     public IActionResult Create()
     {
         PrepareForm("Thêm khuyến mãi");
-        return View("Form", new PromotionFormViewModel());
+        return View("Form", new PromotionFormViewModel
+        {
+            StartsAtText = VietnameseDisplay.BusinessInput(clock.UtcNow),
+            EndsAtText = VietnameseDisplay.BusinessInput(clock.UtcNow.AddMonths(1))
+        });
     }
 
     [HttpPost("create")]

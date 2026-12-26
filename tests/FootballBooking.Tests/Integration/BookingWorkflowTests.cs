@@ -23,6 +23,25 @@ namespace FootballBooking.Tests.Integration;
 /// </summary>
 public sealed class BookingWorkflowTests
 {
+    [Fact]
+    public async Task ConcurrentBookings_SameFieldAndDate_OnlyOneHoldIsCreated()
+    {
+        await using var app = await TestApp.CreateAsync();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<BookingCommandResult> Attempt() => app.UseAsync<IBookingService, BookingCommandResult>(async service =>
+        {
+            await gate.Task;
+            return await service.CreateBookingAsync(new BookingCreateCommand(
+                app.FieldId, Monday, 480, 540, "Khách kiểm thử", "0901234567", null, null, BookingSource.GuestWeb, null));
+        });
+        var first = Attempt();
+        var second = Attempt();
+        gate.SetResult();
+        var results = await Task.WhenAll(first, second);
+        Assert.Single(results, result => result.Succeeded);
+        Assert.Single(results, result => !result.Succeeded);
+    }
+
     private static readonly DateOnly Monday = new(2026, 7, 27);
     private static readonly BookingOperator Staff = new(Guid.NewGuid(), "Nhân viên trực", "Staff");
 

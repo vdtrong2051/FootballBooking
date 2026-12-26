@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Common.Formatting;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.ViewModels.Bookings;
@@ -15,7 +17,7 @@ namespace FootballBooking.Web.Controllers;
 [Route("account/recurring")]
 [Authorize(Roles = ApplicationRoles.Customer)]
 public sealed class RecurringBookingsController(ICustomerBookingManagementService management,
-    IFieldService fields, UserManager<ApplicationUser> users) : Controller
+    IFieldService fields, UserManager<ApplicationUser> users, ISystemClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -29,9 +31,9 @@ public sealed class RecurringBookingsController(ICustomerBookingManagementServic
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         if (!await VerifiedCustomerAsync()) return Forbid();
-        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var today = VietnameseDisplay.BusinessDate(clock.UtcNow);
         return View(new RecurringCreateViewModel {
-            FirstDateText = today.AddDays(7).ToString("dd/MM/yyyy"),
+            FirstDateText = VietnameseDisplay.Date(today.AddDays(7)),
             Fields = await fields.ListPublicFieldsAsync(ct)
         });
     }

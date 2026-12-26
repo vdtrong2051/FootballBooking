@@ -43,7 +43,7 @@
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap items-center gap-3">
-            <p class="text-sm font-medium text-ink">Kỳ đang xem: @Model.FromDate.ToString("dd/MM/yyyy") - @Model.ToDate.ToString("dd/MM/yyyy")</p>
+            <p class="text-sm font-medium text-ink">Kỳ đang xem: @VietnameseDisplay.Date(Model.FromDate) - @VietnameseDisplay.Date(Model.ToDate)</p>
             <span class="rounded-ui border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Tăng (+)</span>
             <span class="rounded-ui border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">Giảm / Khuyến mãi / Hoàn (-)</span>
             <span class="rounded-ui border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800">Cột Tổng kết (=)</span>

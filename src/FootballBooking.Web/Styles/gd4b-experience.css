@@ -1,6 +1,18 @@
 /* FootballBooking GĐ4-B: booking, checkout and account experience.
    All styles are scoped; no @apply or `group` utility appears in this file. */
 @layer components {
+  .fb4b-stepper > a { display:block; padding:.75rem 1rem; border:1px solid #dfe5df; border-radius:.6rem; background:white; color:#334155; font-weight:600; }
+  .fb4b-stepper > a span { margin-right:.4rem; }
+  .fb4b-stepper > a[aria-current="step"] { border-color:#16803d; background:#eaf9ef; color:#0f5132; }
+  .fb4b-stepper > a:focus-visible { outline:2px solid #16803d; outline-offset:2px; }
+  .fb4b-booking-form { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }
+  .fb4b-booking-form .fb4b-quote-aside { position:static; }
+  .fb4b-booking-form [id^="booking-step-"] { scroll-margin-top:6rem; }
+  @media (min-width:1024px) {
+    .fb4b-booking-form { grid-template-columns:minmax(0,1.35fr) minmax(290px,.65fr); align-items:start; }
+    .fb4b-booking-fields, .fb4b-booking-actions { grid-column:1; }
+    .fb4b-booking-form .fb4b-quote-aside { grid-column:2; grid-row:1 / span 2; position:sticky; top:6rem; }
+  }
   .fb4b-booking-head {
     background: radial-gradient(circle at 90% 0%, rgba(34,197,94,.12), transparent 36%),
                 linear-gradient(180deg,#fff 0%,#f4faf6 100%);
