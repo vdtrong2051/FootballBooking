@@ -85,7 +85,7 @@
   }
 
   .fb-table {
-    @apply min-w-full divide-y divide-line text-sm;
+    @apply w-full min-w-full divide-y divide-line text-sm;
   }
 
   .fb-table th {

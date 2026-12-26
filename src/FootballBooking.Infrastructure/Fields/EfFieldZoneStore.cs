@@ -30,8 +30,24 @@ public sealed class EfFieldZoneStore(ApplicationDbContext db) : IFieldZoneStore
     public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct)
         => db.FieldZones.AnyAsync(x => x.Code == code && (exceptId == null || x.Id != exceptId.Value), ct);
 
+    public async Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct)
+    {
+        var normalized = name.Trim().ToLowerInvariant();
+        var existing = await db.FieldZones.AsNoTracking()
+            .Where(x => exceptId == null || x.Id != exceptId.Value)
+            .Select(x => x.Name)
+            .ToListAsync(ct);
+        return existing.Any(x => x.Trim().ToLowerInvariant() == normalized);
+    }
+
+    public Task<int> CountFieldsAsync(Guid id, CancellationToken ct)
+        => db.Fields.CountAsync(x => x.ZoneId == id, ct);
+
     public async Task AddAsync(FieldZone zone, CancellationToken ct)
         => await db.FieldZones.AddAsync(zone, ct);
+
+    public void Remove(FieldZone zone)
+        => db.FieldZones.Remove(zone);
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 }

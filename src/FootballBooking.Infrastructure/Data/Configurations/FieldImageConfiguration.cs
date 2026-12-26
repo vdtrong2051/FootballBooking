@@ -10,6 +10,7 @@ public sealed class FieldImageConfiguration : IEntityTypeConfiguration<FieldImag
     {
         builder.ToTable("FieldImages");
         builder.HasKey(image => image.Id);
+        builder.Property(image => image.Id).ValueGeneratedNever();
         builder.Property(image => image.StoragePath).HasMaxLength(500).IsRequired();
         builder.Property(image => image.AltText).HasMaxLength(200);
         builder.HasIndex(image => new { image.FieldId, image.SortOrder });

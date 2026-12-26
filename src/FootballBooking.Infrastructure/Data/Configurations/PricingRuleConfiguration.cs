@@ -10,6 +10,7 @@ public sealed class PricingRuleConfiguration : IEntityTypeConfiguration<PricingR
     {
         builder.ToTable("PricingRules");
         builder.HasKey(rule => rule.Id);
+        builder.Property(rule => rule.Id).ValueGeneratedNever();
         builder.Property(rule => rule.Name).HasMaxLength(150).IsRequired();
         builder.Property(rule => rule.RuleType).HasConversion<int>().IsRequired();
         builder.HasIndex(rule => new { rule.FieldId, rule.EffectiveFrom, rule.EffectiveTo, rule.IsActive });
