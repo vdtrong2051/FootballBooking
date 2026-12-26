@@ -3,7 +3,7 @@
 @{ var zones = ViewData["Zones"] as IReadOnlyList<FootballBooking.Application.Fields.FieldZoneDto> ?? []; }
 
 @functions {
-    private static string TimeValue(int? minute) => minute is null ? string.Empty : $"{minute.Value / 60:00}:{minute.Value % 60:00}";
+    private static string TimeValue(int? minute) => minute is null ? string.Empty : VietnameseDisplay.Minute(minute.Value);
     private static string DateValue(DateOnly? date) => date?.ToString("yyyy-MM-dd") ?? string.Empty;
     private static string DayName(int day) => day switch
     {

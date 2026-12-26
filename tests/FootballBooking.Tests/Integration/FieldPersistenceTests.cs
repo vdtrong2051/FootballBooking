@@ -15,6 +15,27 @@ namespace FootballBooking.Tests.Integration;
 public sealed class FieldPersistenceTests
 {
     [Fact]
+    public async Task MySqlWriteLock_SerializesSameFieldAndDate_AndReleasesIt()
+    {
+        await MySqlTestDatabase.EnsureDatabaseExistsAsync();
+        var writeLock = new FootballBooking.Infrastructure.Bookings.MySqlBookingWriteLock(MySqlTestDatabase.ConnectionString);
+        var field = Guid.NewGuid();
+        var date = new DateOnly(2026, 7, 25);
+        var first = await writeLock.TryAcquireAsync(field, date, TimeSpan.FromSeconds(1), CancellationToken.None);
+        Assert.NotNull(first);
+        try
+        {
+            await using var competing = await writeLock.TryAcquireAsync(field, date, TimeSpan.Zero, CancellationToken.None);
+            Assert.Null(competing);
+            await using var otherDate = await writeLock.TryAcquireAsync(field, date.AddDays(1), TimeSpan.Zero, CancellationToken.None);
+            Assert.NotNull(otherDate);
+        }
+        finally { await first.DisposeAsync(); }
+        await using var reacquired = await writeLock.TryAcquireAsync(field, date, TimeSpan.FromSeconds(1), CancellationToken.None);
+        Assert.NotNull(reacquired);
+    }
+
+    [Fact]
     public async Task DevelopmentFieldSeeder_WhenRunTwice_CreatesMultiZoneFieldsOnlyOnce()
     {
         await using var dbContext = await MySqlTestDatabase.CreateCleanContextAsync();

@@ -1,14 +1,13 @@
 @model IReadOnlyList<StaffListItemViewModel>
+@inject FootballBooking.Application.Common.Time.ISystemClock SystemClock
 @using FootballBooking.Application.Common.Security
 @{
     ViewData["Title"] = "Nhân viên & Bảng lương";
-    var selectedMonth = ViewData["SelectedMonth"] as string ?? DateTime.UtcNow.ToString("yyyy-MM");
+    var selectedMonth = ViewData["SelectedMonth"] as string ?? VietnameseDisplay.BusinessTime(SystemClock.UtcNow).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
     var totalPayroll = Model.Sum(item => item.Salary.TotalSalary);
     var totalCommission = Model.Sum(item => item.Salary.CommissionPay);
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
-}
+@functions {}
 
 <div class="space-y-5">
     <section class="fb-card p-4">
@@ -34,11 +33,11 @@
             </div>
             <div class="rounded-ui border border-line bg-slate-50 p-3">
                 <p class="text-xs text-muted">Tổng thưởng hoa hồng (@selectedMonth)</p>
-                <p class="mt-1 text-lg font-semibold text-brand-800">@FormatMoney(totalCommission)</p>
+                <p class="mt-1 text-lg font-semibold text-brand-800">@VietnameseDisplay.Money(totalCommission)</p>
             </div>
             <div class="rounded-ui border border-brand-200 bg-brand-50 p-3">
                 <p class="text-xs text-brand-900">Tổng quỹ lương thực lĩnh (@selectedMonth)</p>
-                <p class="mt-1 text-lg font-semibold text-brand-900">@FormatMoney(totalPayroll)</p>
+                <p class="mt-1 text-lg font-semibold text-brand-900">@VietnameseDisplay.Money(totalPayroll)</p>
             </div>
         </div>
     </section>
@@ -84,16 +83,16 @@
                                         }
                                     </div>
                                 </td>
-                                <td class="py-3 pr-3 text-right font-medium text-ink">@FormatMoney(staff.Salary.BaseSalary)</td>
+                                <td class="py-3 pr-3 text-right font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.BaseSalary)</td>
                                 <td class="py-3 pr-3 text-right text-muted">
-                                    <p class="font-medium text-ink">@FormatMoney(staff.Salary.HourlyPay)</p>
-                                    <p class="text-xs">@staff.Salary.StandardHours giờ × @FormatMoney(staff.Salary.HourlyRate)</p>
+                                    <p class="font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.HourlyPay)</p>
+                                    <p class="text-xs">@staff.Salary.StandardHours giờ × @VietnameseDisplay.Money(staff.Salary.HourlyRate)</p>
                                 </td>
                                 <td class="py-3 pr-3 text-right text-muted">
-                                    <p class="font-medium text-ink">@FormatMoney(staff.Salary.CommissionPay)</p>
+                                    <p class="font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.CommissionPay)</p>
                                     <p class="text-xs">@staff.Salary.CommissionPercent% · @staff.HandledBookingsCount ca</p>
                                 </td>
-                                <td class="py-3 pr-3 text-right font-semibold text-brand-900">@FormatMoney(staff.Salary.TotalSalary)</td>
+                                <td class="py-3 pr-3 text-right font-semibold text-brand-900">@VietnameseDisplay.Money(staff.Salary.TotalSalary)</td>
                                 <td class="py-3">
                                     <div class="flex justify-end gap-2">
                                         <a class="fb-button fb-button-secondary px-3 py-1.5 text-xs" href="/admin/staff/@staff.Id/edit">Sửa lương &amp; quyền</a>

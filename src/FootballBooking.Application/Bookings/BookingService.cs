@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using FootballBooking.Application.Common.Time;
+using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
 
@@ -41,7 +42,7 @@ public sealed class BookingService(
         {
             var end = start + duration;
             var errors = ValidateAvailability(field, bookings, bookingDate, start, end, allowPast: false);
-            slots.Add(new BookingSlotDto(start, end, errors.Count == 0, $"{FormatMinute(start)} - {FormatMinute(end)}", errors.FirstOrDefault()));
+            slots.Add(new BookingSlotDto(start, end, errors.Count == 0, $"{VietnameseDisplay.Minute(start)} - {VietnameseDisplay.Minute(end)}", errors.FirstOrDefault()));
         }
         return slots;
     }
@@ -487,7 +488,7 @@ public sealed class BookingService(
             var outstanding = BookingDepositPolicy.OutstandingToConfirm(booking.TotalAmount,
                 booking.PaidAmount, booking.RefundedAmount, _policy);
             if (outstanding > 0)
-                return BookingCommandResult.Failure([$"Chưa đủ tiền cọc. Cần thu thêm {outstanding:N0} đ trước khi xác nhận."]);
+                return BookingCommandResult.Failure([$"Chưa đủ tiền cọc. Cần thu thêm {VietnameseDisplay.Money(outstanding)} trước khi xác nhận."]);
         }
         var previousStatus = booking.Status;
         switch (targetStatus)
@@ -1058,9 +1059,6 @@ public sealed class BookingService(
 
     private static string NormalizePhone(string phone)
         => new(phone.Where(char.IsDigit).ToArray());
-
-    private static string FormatMinute(int minute)
-        => $"{minute / 60:00}:{minute % 60:00}";
 
     private static string RandomSuffix()
         => RandomSuffix(4);

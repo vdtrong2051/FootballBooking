@@ -1,4 +1,5 @@
 @model FootballBooking.Web.ViewModels.Fields.FieldDetailPageViewModel
+@inject FootballBooking.Application.Common.Time.ISystemClock SystemClock
 @{
     ViewData["Title"] = Model.Field.Name;
     var cover = Model.Field.Images.FirstOrDefault(image => image.IsCover) ?? Model.Field.Images.FirstOrDefault();
@@ -13,9 +14,7 @@
     var activeRules = Model.Field.PricingRules.Where(rule => rule.IsActive).OrderBy(rule => rule.StartMinute).ToList();
 }
 @functions {
-    private static string Minute(int? value) => value is null ? "--:--" : $"{value.Value / 60:00}:{value.Value % 60:00}";
-    private static string Money(long value) => $"{value:N0} ₫/giờ";
-    private static string Day(int day) => day switch { 0 => "Chủ nhật", 1 => "Thứ hai", 2 => "Thứ ba", 3 => "Thứ tư", 4 => "Thứ năm", 5 => "Thứ sáu", 6 => "Thứ bảy", _ => "Không rõ" };
+    private static string Day(int day) => day switch { 0 => "Chủ nhật", 1 => "Thứ hai", 2 => "Thứ ba", 3 => "Thứ tư", 4 => "Thứ năm", 5 => "Thứ sáu", 6 => "Thứ bảy", _ => "Không rõ" };
 }
 <section class="bg-white pb-8 pt-8 sm:pb-12 sm:pt-10">
     <div class="fb-container">
@@ -32,15 +31,15 @@
 <section class="fb-container fb4-section grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,.42fr)]">
     <div class="min-w-0 space-y-7">
         <section class="fb4-surface" aria-labelledby="gio-hoat-dong"><div class="border-b border-line px-6 py-5"><h2 class="text-lg font-bold text-ink" id="gio-hoat-dong">Giờ hoạt động</h2><p class="mt-1 text-sm text-muted">Lịch mở cửa theo từng ngày trong tuần</p></div>
-            <div class="grid px-6 sm:grid-cols-2 sm:gap-x-7">@foreach (var hour in Model.Field.OperatingHours.OrderBy(hour => hour.DayOfWeek)) { <div class="fb4-data-row"><span class="font-medium text-ink">@Day(hour.DayOfWeek)</span><span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{Minute(hour.OpenMinute)} – {Minute(hour.CloseMinute)}")</span></div> }</div>
+            <div class="grid px-6 sm:grid-cols-2 sm:gap-x-7">@foreach (var hour in Model.Field.OperatingHours.OrderBy(hour => hour.DayOfWeek)) { <div class="fb4-data-row"><span class="font-medium text-ink">@Day(hour.DayOfWeek)</span><span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{VietnameseDisplay.Minute(hour.OpenMinute)} – {VietnameseDisplay.Minute(hour.CloseMinute)}")</span></div> }</div>
         </section>
         <section class="fb4-surface" id="bang-gia" aria-labelledby="bang-gia-title"><div class="border-b border-line px-6 py-5"><h2 class="text-lg font-bold text-ink" id="bang-gia-title">Bảng giá tham khảo</h2><p class="mt-1 text-sm text-muted">Giá cuối cùng được xác nhận khi chọn khung giờ</p></div>
             @if (activeRules.Count == 0) { <p class="p-6 text-sm text-muted">Sân chưa có bảng giá đang áp dụng.</p> }
-            else { <div class="overflow-x-auto"><table class="fb-table"><thead><tr><th>Tên giá</th><th>Giờ</th><th class="text-right">Giá theo giờ</th></tr></thead><tbody class="divide-y divide-line">@foreach (var rule in activeRules) { <tr><td class="font-semibold">@rule.Name</td><td class="whitespace-nowrap">@Minute(rule.StartMinute) – @Minute(rule.EndMinute)</td><td class="whitespace-nowrap text-right font-bold text-brand-800">@Money(rule.PricePerHour)</td></tr> }</tbody></table></div> }
+            else { <div class="overflow-x-auto"><table class="fb-table"><thead><tr><th>Tên giá</th><th>Giờ</th><th class="text-right">Giá theo giờ</th></tr></thead><tbody class="divide-y divide-line">@foreach (var rule in activeRules) { <tr><td class="font-semibold">@rule.Name</td><td class="whitespace-nowrap">@VietnameseDisplay.Minute(rule.StartMinute) – @VietnameseDisplay.Minute(rule.EndMinute)</td><td class="whitespace-nowrap text-right font-bold text-brand-800">@(VietnameseDisplay.Money(rule.PricePerHour) + "/giờ")</td></tr> }</tbody></table></div> }
         </section>
     </div>
     <aside class="min-w-0 lg:sticky lg:top-24" id="dat-san"><section class="fb4-surface p-6"><p class="fb4-kicker">Đặt sân trực tuyến</p><h2 class="mt-2 text-xl font-bold">Sẵn sàng ra sân?</h2><p class="mt-2 text-sm leading-6 text-muted">Chọn ngày để xem các khung giờ trống và tổng giá.</p>
-        <form class="mt-6 space-y-4" action="/booking" method="get"><input type="hidden" name="fieldId" value="@Model.Field.Id" /><div><label class="fb-label" for="field-date">Ngày chơi</label><input class="fb-input w-full" id="field-date" name="date" value="@DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).AddDays(1).DateTime).ToString("dd/MM/yyyy")" placeholder="dd/MM/yyyy" inputmode="numeric" required /></div><button class="fb-button fb-button-primary w-full" type="submit">Xem giờ trống &amp; đặt sân</button></form>
+        <form class="mt-6 space-y-4" action="/booking" method="get"><input type="hidden" name="fieldId" value="@Model.Field.Id" /><div><label class="fb-label" for="field-date">Ngày chơi</label><input class="fb-input w-full" id="field-date" name="date" value="@VietnameseDisplay.Date(VietnameseDisplay.BusinessDate(SystemClock.UtcNow).AddDays(1))" placeholder="dd/MM/yyyy" inputmode="numeric" required /></div><button class="fb-button fb-button-primary w-full" type="submit">Xem giờ trống &amp; đặt sân</button></form>
         <dl class="mt-6 space-y-3 border-t border-line pt-5 text-sm"><div class="flex justify-between gap-3"><dt class="text-muted">Loại sân</dt><dd class="font-semibold">@Model.Field.FieldType</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Thời lượng tối thiểu</dt><dd class="font-semibold">@Model.Field.MinimumBookingMinutes phút</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Bước khung giờ</dt><dd class="font-semibold">@Model.Field.SlotStepMinutes phút</dd></div></dl>
     </section></aside>
 </section>

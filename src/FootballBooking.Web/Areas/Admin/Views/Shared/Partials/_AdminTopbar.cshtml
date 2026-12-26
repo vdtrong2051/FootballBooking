@@ -1,5 +1,6 @@
+@inject FootballBooking.Application.Common.Time.ISystemClock SystemClock
 @{
-    var localToday = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    var localToday = VietnameseDisplay.BusinessTime(SystemClock.UtcNow);
     var accountLabel = User.Identity?.Name ?? "Nhân viên";
 }
 <header class="fb4c-admin-topbar sticky top-0 z-30 border-b border-line bg-white">
@@ -16,7 +17,7 @@
         <div class="fb4c-topbar-tools flex shrink-0 items-center gap-2">
             <span class="fb4c-today hidden text-xs text-muted md:inline-flex" aria-label="Ngày hiện tại theo giờ Việt Nam">
                 <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel("calendar", "h-4 w-4")' />
-                @localToday.ToString("dd/MM/yyyy")
+                @VietnameseDisplay.TimestampDate(localToday)
             </span>
             <a class="fb4c-site-link hidden text-sm font-medium sm:inline-flex" href="/">Xem website</a>
             @if (User.Identity?.IsAuthenticated == true)
