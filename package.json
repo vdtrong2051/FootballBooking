@@ -13,7 +13,8 @@
     "dev": "concurrently \"npm:css:dev\" \"npm:js:dev\"",
     "css:build": "tailwindcss -i ./src/FootballBooking.Web/Styles/input.css -o ./src/FootballBooking.Web/wwwroot/css/site.css --minify",
     "js:build": "esbuild ./src/FootballBooking.Web/Scripts/site.js ./src/FootballBooking.Web/Scripts/admin-schedule.js ./src/FootballBooking.Web/Scripts/admin-reports.js ./src/FootballBooking.Web/Scripts/lan-demo-qr.js --bundle --format=iife --minify --outdir=./src/FootballBooking.Web/wwwroot/js",
-    "build": "npm run css:build && npm run js:build"
+    "build": "npm run css:build && npm run js:build",
+    "test": "node --test tests/frontend/*.test.mjs"
   },
   "keywords": [],
   "author": "",

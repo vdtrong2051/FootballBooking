@@ -2,7 +2,9 @@
 <section class="fb4c-metric fb-card" data-tone="@Model.Tone">
     <div class="fb4c-metric-heading">
         <p class="text-sm font-medium text-muted">@Model.Label</p>
-        <span class="fb4c-metric-mark" aria-hidden="true"></span>
+        <span class="fb4c-metric-mark" aria-hidden="true">
+            <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel(string.IsNullOrWhiteSpace(Model.Icon) ? "chart-bar" : Model.Icon, "h-4 w-4")' />
+        </span>
     </div>
     <p class="fb4c-metric-value text-2xl font-bold text-ink">@Model.Value</p>
     @if (!string.IsNullOrWhiteSpace(Model.Note))
