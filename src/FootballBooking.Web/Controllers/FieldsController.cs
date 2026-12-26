@@ -38,9 +38,10 @@ public sealed class FieldsController(IFieldService fieldService, IBookingService
             typesFiltered.Count(x => x.ZoneId == z.Id && (free is null || free.Contains(x.Id))))).ToArray();
         var shown = typesFiltered.Where(x => (zoneId is null || x.ZoneId == zoneId)
             && (free is null || free.Contains(x.Id))).ToArray();
+        var fieldTypes = all.Select(x => x.FieldType).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray();
         return View(new FieldListPageViewModel(shown)
         {
-            Zones = zones, ZoneId = zoneId, FieldType = fieldType, Date = date,
+            Zones = zones, FieldTypes = fieldTypes, ZoneId = zoneId, FieldType = fieldType, Date = date,
             Time = time, DurationMinutes = durationMinutes, ZoneCounts = counts
         });
     }

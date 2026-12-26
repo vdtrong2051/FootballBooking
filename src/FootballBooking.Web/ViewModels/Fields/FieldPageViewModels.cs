@@ -5,6 +5,7 @@ namespace FootballBooking.Web.ViewModels.Fields;
 public sealed record FieldListPageViewModel(IReadOnlyList<FieldSummaryDto> Fields)
 {
     public IReadOnlyList<FieldZoneDto> Zones { get; init; } = [];
+    public IReadOnlyList<string> FieldTypes { get; init; } = [];
     public Guid? ZoneId { get; init; }
     public string? FieldType { get; init; }
     public string? Date { get; init; }

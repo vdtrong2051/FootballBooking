@@ -20,7 +20,7 @@
         <div><label class="fb-label" for="FieldType">Loại sân</label>
             <select class="fb-input w-full" id="FieldType" name="fieldType">
                 <option value="">Tất cả loại</option>
-                @foreach (var type in Model.Fields.Select(x => x.FieldType).Distinct().OrderBy(x => x))
+                @foreach (var type in Model.FieldTypes.Count > 0 ? Model.FieldTypes : Model.Fields.Select(x => x.FieldType).Distinct().OrderBy(x => x).ToArray())
                 { <option value="@type" selected="@(Model.FieldType == type)">@type</option> }
             </select></div>
         <div><label class="fb-label" for="date">Ngày chơi</label><input class="fb-input w-full" id="date" name="date" type="date" value="@Model.Date" /></div>

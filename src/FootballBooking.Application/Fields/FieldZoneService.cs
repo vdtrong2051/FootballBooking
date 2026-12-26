@@ -21,7 +21,10 @@ public interface IFieldZoneStore
     Task<FieldZone?> FindAsync(Guid id, CancellationToken ct);
     Task<bool> IsActiveAsync(Guid id, CancellationToken ct);
     Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct);
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct);
+    Task<int> CountFieldsAsync(Guid id, CancellationToken ct);
     Task AddAsync(FieldZone zone, CancellationToken ct);
+    void Remove(FieldZone zone);
     Task SaveAsync(CancellationToken ct);
 }
 
@@ -31,6 +34,7 @@ public interface IFieldZoneService
     Task<bool> IsActiveAsync(Guid id, CancellationToken ct = default);
     Task<FieldZoneResult> SaveAsync(FieldZoneEditorCommand command, CancellationToken ct = default);
     Task<FieldZoneResult> SetActiveAsync(Guid id, bool enabled, CancellationToken ct = default);
+    Task<FieldZoneResult> DeleteAsync(Guid id, CancellationToken ct = default);
 }
 
 public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) : IFieldZoneService
@@ -47,14 +51,17 @@ public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) 
         if (string.IsNullOrWhiteSpace(command.Code) || string.IsNullOrWhiteSpace(command.Name))
             return FieldZoneResult.Fail("Mã và tên khu không được để trống.");
         var code = command.Code.Trim().ToUpperInvariant();
+        var name = command.Name.Trim();
         if (await store.CodeExistsAsync(code, command.Id, ct))
             return FieldZoneResult.Fail("Mã khu đã tồn tại.");
+        if (await store.NameExistsAsync(name, command.Id, ct))
+            return FieldZoneResult.Fail("Tên khu đã tồn tại.");
         var now = clock.UtcNow;
         try
         {
             if (command.Id is null)
             {
-                var zone = new FieldZone(Guid.NewGuid(), code, command.Name, command.Description,
+                var zone = new FieldZone(Guid.NewGuid(), code, name, command.Description,
                     command.SortOrder, command.IsActive, now);
                 await store.AddAsync(zone, ct);
             }
@@ -62,7 +69,7 @@ public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) 
             {
                 var zone = await store.FindAsync(command.Id.Value, ct);
                 if (zone is null) return FieldZoneResult.Fail("Không tìm thấy phân khu.");
-                zone.Update(code, command.Name, command.Description, command.SortOrder,
+                zone.Update(code, name, command.Description, command.SortOrder,
                     command.IsActive, now);
             }
         }
@@ -76,6 +83,22 @@ public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) 
         var zone = await store.FindAsync(id, ct);
         if (zone is null) return FieldZoneResult.Fail("Không tìm thấy phân khu.");
         zone.SetActive(enabled, clock.UtcNow);
+        await store.SaveAsync(ct);
+        return FieldZoneResult.Ok();
+    }
+
+    public async Task<FieldZoneResult> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var zone = await store.FindAsync(id, ct);
+        if (zone is null) return FieldZoneResult.Fail("Không tìm thấy phân khu.");
+
+        var fieldCount = await store.CountFieldsAsync(id, ct);
+        if (fieldCount > 0)
+        {
+            return FieldZoneResult.Fail($"Không thể xóa phân khu vì đang có {fieldCount} sân thuộc khu này. Hãy chuyển hoặc xóa sân trước.");
+        }
+
+        store.Remove(zone);
         await store.SaveAsync(ct);
         return FieldZoneResult.Ok();
     }
