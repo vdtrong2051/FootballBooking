@@ -21,7 +21,9 @@ public interface IFieldZoneStore
     Task<FieldZone?> FindAsync(Guid id, CancellationToken ct);
     Task<bool> IsActiveAsync(Guid id, CancellationToken ct);
     Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct);
+    Task<int> CountFieldsAsync(Guid id, CancellationToken ct);
     Task AddAsync(FieldZone zone, CancellationToken ct);
+    void Remove(FieldZone zone);
     Task SaveAsync(CancellationToken ct);
 }
 
@@ -31,6 +33,7 @@ public interface IFieldZoneService
     Task<bool> IsActiveAsync(Guid id, CancellationToken ct = default);
     Task<FieldZoneResult> SaveAsync(FieldZoneEditorCommand command, CancellationToken ct = default);
     Task<FieldZoneResult> SetActiveAsync(Guid id, bool enabled, CancellationToken ct = default);
+    Task<FieldZoneResult> DeleteAsync(Guid id, CancellationToken ct = default);
 }
 
 public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) : IFieldZoneService
@@ -76,6 +79,22 @@ public sealed class FieldZoneService(IFieldZoneStore store, ISystemClock clock) 
         var zone = await store.FindAsync(id, ct);
         if (zone is null) return FieldZoneResult.Fail("Không tìm thấy phân khu.");
         zone.SetActive(enabled, clock.UtcNow);
+        await store.SaveAsync(ct);
+        return FieldZoneResult.Ok();
+    }
+
+    public async Task<FieldZoneResult> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var zone = await store.FindAsync(id, ct);
+        if (zone is null) return FieldZoneResult.Fail("Không tìm thấy phân khu.");
+
+        var fieldCount = await store.CountFieldsAsync(id, ct);
+        if (fieldCount > 0)
+        {
+            return FieldZoneResult.Fail($"Không thể xóa phân khu vì đang có {fieldCount} sân thuộc khu này. Hãy chuyển hoặc xóa sân trước.");
+        }
+
+        store.Remove(zone);
         await store.SaveAsync(ct);
         return FieldZoneResult.Ok();
     }

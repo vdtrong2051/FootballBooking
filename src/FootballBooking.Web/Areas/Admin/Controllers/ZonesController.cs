@@ -42,4 +42,14 @@ public sealed class ZonesController(IFieldZoneService zones) : Controller
             ? "Đã cập nhật trạng thái phân khu." : string.Join(" ", result.Errors);
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost("{id:guid}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await zones.DeleteAsync(id, cancellationToken);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
+            ? "Đã xóa phân khu." : string.Join(" ", result.Errors);
+        return RedirectToAction(nameof(Index));
+    }
 }

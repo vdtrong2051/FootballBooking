@@ -15,13 +15,27 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
 
         foreach (var field in seedFields)
         {
-            var existing = await dbContext.Fields.FirstOrDefaultAsync(item => item.Code == field.Code, cancellationToken);
+            var existing = await dbContext.Fields
+                .Include(item => item.Images)
+                .FirstOrDefaultAsync(item => item.Code == field.Code, cancellationToken);
+
             if (existing is not null)
             {
                 if (existing.ZoneId is null && field.ZoneId is not null)
                 {
                     existing.AssignZone(field.ZoneId, now);
                 }
+
+                var currentCover = existing.Images.FirstOrDefault(image => image.IsCover);
+                var targetCover = field.Images.FirstOrDefault(image => image.IsCover);
+                if (targetCover is not null
+                    && (currentCover is null || currentCover.StoragePath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)))
+                {
+                    existing.ReplaceImages([
+                        new FieldImage(Guid.NewGuid(), existing.Id, targetCover.StoragePath, targetCover.AltText, 1, true, now)
+                    ]);
+                }
+
                 continue;
             }
 
@@ -35,9 +49,9 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
     {
         var seedZones = new[]
         {
-            new FieldZone(Guid.NewGuid(), "KHU-A", "Khu A - Sân 5 người", "Cụm sân 5 người cỏ nhân tạo gần cổng chính, tiện gửi xe.", 1, true, now),
-            new FieldZone(Guid.NewGuid(), "KHU-B", "Khu B - Sân 7 người", "Cụm sân 7 người rộng rãi, hệ thống đèn LED chống chói.", 2, true, now),
-            new FieldZone(Guid.NewGuid(), "KHU-C", "Khu C - Sân VIP & 11 người", "Cụm sân VIP có mái che và sân lớn cho giải đấu phong trào.", 3, true, now)
+            new FieldZone(Guid.NewGuid(), "KHU-A", "Khu A", "Khu vực sân gần cổng chính, tiện gửi xe và khu chờ.", 1, true, now),
+            new FieldZone(Guid.NewGuid(), "KHU-B", "Khu B", "Khu vực sân trung tâm với hệ thống đèn LED chống chói.", 2, true, now),
+            new FieldZone(Guid.NewGuid(), "KHU-C", "Khu C", "Khu vực sân rộng cuối khuôn viên, gần căng tin và khu khởi động.", 3, true, now)
         };
 
         var result = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +60,11 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
             var existing = await dbContext.FieldZones.FirstOrDefaultAsync(item => item.Code == zone.Code, cancellationToken);
             if (existing is not null)
             {
+                if (existing.Name.Contains(" - ", StringComparison.Ordinal))
+                {
+                    existing.Update(zone.Code, zone.Name, zone.Description, zone.SortOrder, existing.IsActive, now);
+                }
+
                 result[existing.Code] = existing.Id;
                 continue;
             }
@@ -73,8 +92,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 5 người",
                 10,
                 "Sân cỏ nhân tạo mặt êm, phù hợp đội đá phong trào sau giờ làm.",
-                "/images/fields/san-5a.svg",
-                "Ảnh minh họa Sân 5A",
+                "/images/fields/old-trafford.jpg",
+                "Ảnh minh họa Sân 5A (Old Trafford)",
                 250000,
                 zoneA,
                 now),
@@ -85,8 +104,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 5 người",
                 10,
                 "Sân gần khu vực chờ, thuận tiện cho đội có trẻ em hoặc người đi cùng.",
-                "/images/fields/san-5b.svg",
-                "Ảnh minh họa Sân 5B",
+                "/images/fields/anfield.jpg",
+                "Ảnh minh họa Sân 5B (Anfield)",
                 230000,
                 zoneA,
                 now),
@@ -97,8 +116,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 5 người",
                 10,
                 "Sân 5 người thoáng gió cuối dãy Khu A, thích hợp đá giao hữu buổi tối.",
-                "/images/fields/san-5a.svg",
-                "Ảnh minh họa Sân 5C",
+                "/images/fields/emirates.jpg",
+                "Ảnh minh họa Sân 5C (Emirates Stadium)",
                 240000,
                 zoneA,
                 now),
@@ -109,8 +128,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 7 người",
                 18,
                 "Sân rộng cho đội 7 người, có đèn LED và khu vực khởi động riêng.",
-                "/images/fields/san-7a.svg",
-                "Ảnh minh họa Sân 7A",
+                "/images/fields/camp-nou.jpg",
+                "Ảnh minh họa Sân 7A (Camp Nou)",
                 420000,
                 zoneB,
                 now),
@@ -121,8 +140,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 7 người",
                 18,
                 "Sân 7 người trung tâm Khu B, mặt cỏ mới thay và lưới chắn cao.",
-                "/images/fields/san-7a.svg",
-                "Ảnh minh họa Sân 7B",
+                "/images/fields/santiago-bernabeu.jpg",
+                "Ảnh minh họa Sân 7B (Santiago Bernabéu)",
                 400000,
                 zoneB,
                 now),
@@ -133,8 +152,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 7 người",
                 18,
                 "Sân 7 người góc thoáng gần căng tin, tiện tổ chức giao lưu công ty.",
-                "/images/fields/san-7a.svg",
-                "Ảnh minh họa Sân 7C",
+                "/images/fields/allianz-arena.jpg",
+                "Ảnh minh họa Sân 7C (Allianz Arena)",
                 430000,
                 zoneB,
                 now),
@@ -145,8 +164,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 5 người",
                 12,
                 "Sân 5 người có mái che toàn phần, đá ổn định kể cả khi trời mưa.",
-                "/images/fields/san-5b.svg",
-                "Ảnh minh họa Sân 5 VIP",
+                "/images/fields/parc-des-princes.jpg",
+                "Ảnh minh họa Sân 5 VIP (Parc des Princes)",
                 320000,
                 zoneC,
                 now),
@@ -157,8 +176,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 7 người",
                 18,
                 "Sân 7 người tiêu chuẩn giải đấu, có mái che và khu ghế dự bị riêng.",
-                "/images/fields/san-7a.svg",
-                "Ảnh minh họa Sân 7 VIP",
+                "/images/fields/san-siro.jpg",
+                "Ảnh minh họa Sân 7 VIP (San Siro)",
                 520000,
                 zoneC,
                 now),
@@ -169,8 +188,8 @@ public sealed class DevelopmentFieldSeeder(ApplicationDbContext dbContext, ISyst
                 "Sân 11 người",
                 26,
                 "Sân lớn 11 người cho các trận giao hữu câu lạc bộ và giải phong trào.",
-                "/images/fields/san-7a.svg",
-                "Ảnh minh họa Sân 11A",
+                "/images/fields/wembley.jpg",
+                "Ảnh minh họa Sân 11A (Wembley Stadium)",
                 850000,
                 zoneC,
                 now)

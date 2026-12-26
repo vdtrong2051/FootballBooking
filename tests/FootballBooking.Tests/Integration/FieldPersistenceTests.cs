@@ -29,9 +29,10 @@ public sealed class FieldPersistenceTests
         Assert.Equal(63, await dbContext.FieldOperatingHours.CountAsync());
         Assert.Equal(27, await dbContext.PricingRules.CountAsync());
 
-        var fieldsWithZones = await dbContext.Fields.Include(f => f.Zone).ToListAsync();
+        var fieldsWithZones = await dbContext.Fields.Include(f => f.Zone).Include(f => f.Images).ToListAsync();
         Assert.All(fieldsWithZones, field => Assert.NotNull(field.ZoneId));
-        Assert.Equal(3, fieldsWithZones.Select(f => f.ZoneId).Distinct().Count());
+        Assert.Equal(["Khu A", "Khu B", "Khu C"], fieldsWithZones.Select(f => f.Zone!.Name).Distinct().Order().ToArray());
+        Assert.All(fieldsWithZones, field => Assert.All(field.Images, img => Assert.EndsWith(".jpg", img.StoragePath)));
     }
 
     [Fact]

@@ -123,6 +123,7 @@ public sealed class FieldServiceTests
         public Task<bool> IsActiveAsync(Guid id, CancellationToken ct) => Task.FromResult(id == activeZoneId);
         public Task<int> CountFieldsAsync(Guid id, CancellationToken ct) => Task.FromResult(0);
         public Task AddAsync(FieldZone zone, CancellationToken ct) => Task.CompletedTask;
+        public void Remove(FieldZone zone) { }
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
     }
 }
