@@ -266,17 +266,7 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RecordPayment(Guid id, PaymentFormViewModel model, CancellationToken cancellationToken)
     {
-        var userId = CurrentUserId();
-        var result = await bookingService.RecordPaymentAsync(
-            new BookingPaymentCommand(
-                id,
-                PaymentRecordType.Payment,
-                model.Method,
-                model.Amount,
-                model.TransactionCode,
-                model.Note,
-                userId),
-            cancellationToken);
+        var result = await RecordPaymentInternalAsync(id, model, cancellationToken);
 
         TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
             ? "Đã ghi nhận thanh toán cho booking. Số đã thu và trạng thái thanh toán đã được cập nhật."
@@ -287,6 +277,14 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
 
     private async Task<BookingCommandResult> RecordPaymentInternalAsync(Guid id, PaymentFormViewModel model, CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            // An empty or non-numeric amount fails binding, whose built-in message is in English.
+            return BookingCommandResult.Failure([ModelState[nameof(model.Amount)]?.Errors.Count > 0
+                ? "Số tiền phải là số nguyên lớn hơn 0."
+                : FirstFormError("Thông tin thanh toán chưa hợp lệ.")]);
+        }
+
         var userId = CurrentUserId();
         return await bookingService.RecordPaymentAsync(
             new BookingPaymentCommand(
@@ -307,7 +305,7 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     {
         if (!ModelState.IsValid)
         {
-            TempData["ErrorMessage"] = "Vui lòng nhập lý do hủy booking.";
+            TempData["ErrorMessage"] = FirstFormError("Vui lòng nhập lý do hủy booking.");
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -386,6 +384,10 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
             .Where(service => service.Quantity > 0)
             .Select(service => new BookingServiceSelectionCommand(service.ServiceId, service.Quantity))
             .ToArray();
+
+    private string FirstFormError(string fallback)
+        => ModelState.Values.SelectMany(entry => entry.Errors).Select(error => error.ErrorMessage)
+            .FirstOrDefault(message => !string.IsNullOrWhiteSpace(message)) ?? fallback;
 
     private BookingOperator CurrentOperator()
     {

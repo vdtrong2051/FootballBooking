@@ -156,7 +156,7 @@
             <h2 class="text-lg font-semibold text-ink">3. Phương thức thanh toán dự kiến</h2>
             <p class="mt-1 text-xs text-muted">Đây là phương thức dự kiến. Sau khi giữ sân thành công, bạn sẽ nhận hướng dẫn thanh toán; việc hiển thị QR không xác nhận tiền đã được nhận.</p>
             <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                @foreach (var option in paymentOptions)
+                @foreach (var option in paymentOptions.Where(x => !Model.UnavailablePaymentMethods.Contains(x.Method)))
                 {
                     <label class="fb4b-payment-choice flex cursor-pointer items-start gap-2 rounded-ui border border-line p-3 hover:border-brand-700">
                         <input type="radio" asp-for="PreferredPaymentMethod" value="@option.Method" class="mt-1 shrink-0 accent-green-700" />

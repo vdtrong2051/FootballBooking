@@ -23,6 +23,53 @@ public sealed class ReportServiceTests
     }
 
     [Fact]
+    public async Task GetOwnerReportAsync_WhenRangeIsSevenDays_LabelsRevenueCardWithSevenDayRangeInsteadOfMonth()
+    {
+        var store = new InMemoryReportStore();
+        store.Bookings.Add(CreateBooking("FB-7D", BookingStatus.Completed, 500000, 400000, 0, bookingDate: new DateOnly(2026, 12, 20)));
+        var service = new ReportService(store, new FixedClock());
+
+        var report = await service.GetOwnerReportAsync(new DateOnly(2026, 12, 18), new DateOnly(2026, 12, 24), CancellationToken.None);
+
+        Assert.DoesNotContain(report.Metrics, metric => metric.Label == "Doanh thu tháng");
+        Assert.Contains(report.Metrics, metric =>
+            metric.Label == "Doanh thu 7 ngày"
+            && metric.Value == "400.000 ₫"
+            && metric.Note == "Từ 18/12/2026 đến 24/12/2026");
+    }
+
+    [Fact]
+    public async Task GetOwnerReportAsync_WhenRangeIsSingleDay_LabelsRevenueCardForSingleDay()
+    {
+        var store = new InMemoryReportStore();
+        store.Bookings.Add(CreateBooking("FB-1D", BookingStatus.Completed, 300000, 300000, 0, bookingDate: new DateOnly(2026, 12, 24)));
+        var service = new ReportService(store, new FixedClock());
+
+        var report = await service.GetOwnerReportAsync(new DateOnly(2026, 12, 24), new DateOnly(2026, 12, 24), CancellationToken.None);
+
+        Assert.DoesNotContain(report.Metrics, metric => metric.Label == "Doanh thu tháng");
+        Assert.Contains(report.Metrics, metric =>
+            metric.Label == "Doanh thu trong ngày"
+            && metric.Value == "300.000 ₫"
+            && metric.Note == "Ngày 24/12/2026");
+    }
+
+    [Fact]
+    public async Task GetOwnerReportAsync_WhenRangeIsFullCalendarMonth_LabelsRevenueCardAsMonthly()
+    {
+        var store = new InMemoryReportStore();
+        store.Bookings.Add(CreateBooking("FB-M", BookingStatus.Completed, 600000, 600000, 0, bookingDate: new DateOnly(2026, 12, 15)));
+        var service = new ReportService(store, new FixedClock());
+
+        var report = await service.GetOwnerReportAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), CancellationToken.None);
+
+        Assert.Contains(report.Metrics, metric =>
+            metric.Label == "Doanh thu tháng"
+            && metric.Value == "600.000 ₫"
+            && metric.Note == "Từ 01/12/2026 đến 31/12/2026");
+    }
+
+    [Fact]
     public async Task GetRevenueChartAsync_ReturnsWaterfallStepsWithRunningTotalsAndFinalSummary()
     {
         var store = new InMemoryReportStore();
@@ -118,12 +165,13 @@ public sealed class ReportServiceTests
         long totalAmount,
         long paidAmount,
         long refundedAmount,
-        IReadOnlyList<ReportServiceLineDto>? serviceLines = null)
+        IReadOnlyList<ReportServiceLineDto>? serviceLines = null,
+        DateOnly? bookingDate = null)
         => new(
             Guid.NewGuid(),
             code,
             "Sân 5A",
-            new DateOnly(2026, 7, 26),
+            bookingDate ?? new DateOnly(2026, 7, 26),
             1080,
             1140,
             "Nguyễn Minh Tuấn",

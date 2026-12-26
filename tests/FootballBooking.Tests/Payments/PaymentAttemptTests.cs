@@ -50,7 +50,7 @@ public sealed class PaymentAttemptTests
     }
 
     [Fact]
-    public void VietQrQuickLink_EncodesAmountAndRequestCode_NoNetworkRequired()
+    public void VietQrQuickLink_EncodesAmountAndBookingCode_NoNetworkRequired()
     {
         var config = new PaymentOptions
         {
@@ -60,18 +60,33 @@ public sealed class PaymentAttemptTests
             EnableRealBankQr = true
         };
 
-        var qr = VietQrInstructions.BuildImageUrl(config, Create());
+        var qr = VietQrInstructions.BuildImageUrl(config, 250000, "FB-261111-AB2C");
 
         Assert.NotNull(qr);
         Assert.Contains("img.vietqr.io/image/970436-123456789-compact2.png", qr);
         Assert.Contains("amount=250000", qr);
-        Assert.Contains("addInfo=FBPAYABC123", qr);
+        Assert.Contains("addInfo=FB261111AB2C&", qr);
     }
 
     [Fact]
     public void VietQrQuickLink_UnconfiguredBankReturnsNull()
     {
-        Assert.Null(VietQrInstructions.BuildImageUrl(new PaymentOptions(), Create()));
+        Assert.Null(VietQrInstructions.BuildImageUrl(new PaymentOptions(), 250000, "FB-261111-AB2C"));
+    }
+
+    [Theory]
+    [InlineData(" 970436 ", " 0123 456 789\n", " SAN BONG ", true)] // pasted with stray spaces
+    [InlineData("970436", "SANBONG01", "SAN BONG", true)]          // alias account
+    [InlineData("97043", "0123456789", "SAN BONG", false)]
+    [InlineData("970436", "01234567890123456789", "SAN BONG", false)] // VietQR allows 19 characters
+    [InlineData("970436", "0123-456", "SAN BONG", false)]
+    [InlineData("970436", "0123456789", " ", false)]
+    public void BankAccount_IsCleanedAndChecked(string bin, string number, string name, bool usable)
+    {
+        var options = new PaymentOptions { BankBin = bin, AccountNumber = number, AccountName = name };
+
+        Assert.Equal(usable, options.HasBankAccount);
+        Assert.DoesNotContain(" ", options.AccountNumber);
     }
 
     [Fact]

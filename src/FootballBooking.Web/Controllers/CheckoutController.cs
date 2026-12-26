@@ -35,6 +35,7 @@ public sealed class CheckoutController(
         string lanBase = string.Empty;
         var lanDemo = environment.IsDevelopment() && config.EnableLanDemo
             && LanDemoPaymentToken.TryGetPrivateLanBase(config.LanBaseUrl, out lanBase);
+        var bankConfigured = config.CanReceiveBankTransfer(environment.IsDevelopment());
         string? qr = null;
         string? lanDemoUrl = null;
         if (latest is not null && latest.Method == PaymentMethod.VietQr)
@@ -46,11 +47,9 @@ public sealed class CheckoutController(
                         latest.Amount, latest.RequestCode), latest.ExpiresAtUtc);
                 lanDemoUrl = $"{lanBase}/dev/lan-pay/{latest.Id:D}?token={Uri.EscapeDataString(token)}";
             }
-            else if (!environment.IsDevelopment() && config.EnableRealBankQr && config.HasBankAccount)
+            else if (bankConfigured)
             {
-                qr = VietQrInstructions.BuildImageUrl(config,
-                    new PaymentAttempt(latest.Id, latest.BookingId, latest.Method,
-                        latest.Amount, latest.RequestCode, latest.ExpiresAtUtc, latest.CreatedAtUtc));
+                qr = VietQrInstructions.BuildImageUrl(config, latest.Amount, booking.BookingCode);
             }
         }
         return View(new CheckoutPageViewModel
@@ -61,9 +60,11 @@ public sealed class CheckoutController(
             VietQrImageUrl = qr,
             LanDemoUrl = lanDemoUrl,
             EnableLanDemo = lanDemo,
-            BankConfigured = !environment.IsDevelopment() && config.EnableRealBankQr && config.HasBankAccount,
-            BankAccountName = !environment.IsDevelopment() && config.EnableRealBankQr && config.HasBankAccount ? config.AccountName : null,
-            BankAccountNumber = !environment.IsDevelopment() && config.EnableRealBankQr && config.HasBankAccount ? config.AccountNumber : null,
+            BankConfigured = bankConfigured,
+            BankName = !bankConfigured ? null
+                : string.IsNullOrEmpty(config.BankName) ? $"Mã BIN {config.BankBin}" : config.BankName,
+            BankAccountName = bankConfigured ? config.AccountName : null,
+            BankAccountNumber = bankConfigured ? config.AccountNumber : null,
             EnableDemoGateway = environment.IsDevelopment() && config.EnableDemoGateway
         });
     }

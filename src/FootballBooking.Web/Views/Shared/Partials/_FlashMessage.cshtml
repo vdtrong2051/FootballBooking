@@ -1,0 +1,16 @@
+@* Result of the last action, shown once. Sticky so it stays in view on phones and after #anchor redirects;
+   it never disappears by itself, staff close it when they have read it. *@
+@{
+    var error = TempData["ErrorMessage"] as string;
+    var success = TempData["SuccessMessage"] as string;
+    var isError = !string.IsNullOrWhiteSpace(error);
+    var message = isError ? error : success;
+    var tone = isError ? "border-red-200 bg-red-50 text-red-800" : "border-green-200 bg-green-50 text-green-800";
+}
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="sticky z-10 flex items-start justify-between gap-3 rounded-ui border p-3 text-sm font-medium shadow-lg @tone" style="top: 5rem" data-flash="@(isError ? "error" : "success")" role="@(isError ? "alert" : "status")">
+        <p class="min-w-0 flex-1 break-words py-2">@message</p>
+        <button type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-line bg-white text-ink" aria-label="Đóng thông báo" onclick="this.parentElement.remove()">✕</button>
+    </div>
+}

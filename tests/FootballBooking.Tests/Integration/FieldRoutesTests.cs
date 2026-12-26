@@ -212,7 +212,8 @@ public sealed class FieldRoutesTests
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("VietQR", html);
+        // VietQR and bank transfer depend on configuration: see BankTransferCheckoutTests.
+        Assert.Contains("value=\"Cash\"", html);
         Assert.Contains("MoMo", html);
         Assert.Contains("ZaloPay", html);
     }

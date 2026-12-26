@@ -21,16 +21,16 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
     {
         var today = GetBusinessToday();
         var range = new ReportDateRange(new DateOnly(today.Year, today.Month, 1), today);
-        return await BuildOwnerReportAsync(range, cancellationToken);
+        return await BuildOwnerReportAsync(range, isMonthDashboard: true, cancellationToken);
     }
 
     public async Task<OwnerDashboardDto> GetOwnerReportAsync(DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken)
     {
         var range = NormalizeRange(fromDate, toDate);
-        return await BuildOwnerReportAsync(range, cancellationToken);
+        return await BuildOwnerReportAsync(range, isMonthDashboard: false, cancellationToken);
     }
 
-    private async Task<OwnerDashboardDto> BuildOwnerReportAsync(ReportDateRange range, CancellationToken cancellationToken)
+    private async Task<OwnerDashboardDto> BuildOwnerReportAsync(ReportDateRange range, bool isMonthDashboard, CancellationToken cancellationToken)
     {
         var today = GetBusinessToday();
         var monthBookings = await store.ListBookingsAsync(range.FromDate, range.EndExclusive, cancellationToken);
@@ -48,14 +48,16 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var utilization = CalculateUtilization(activeMonthBookings, fields, range);
         var averageUtilization = utilization.Count == 0 ? 0 : utilization.Average(item => item.UtilizationPercent);
 
+        var (periodRevenueLabel, periodRevenueNote) = ResolvePeriodRevenueHeader(range, isMonthDashboard);
+
         var metrics = new[]
         {
-            new SummaryMetricDto("Doanh thu hôm nay", FormatMoney(todayRevenue), $"{completedAndActiveToday.Length} lượt đã ghi nhận", "success"),
-            new SummaryMetricDto("Doanh thu tháng", FormatMoney(monthRevenue), $"Từ {FormatDate(range.FromDate)} đến {FormatDate(range.ToDate)}", "info"),
-            new SummaryMetricDto("Lượt đặt hôm nay", todayBookings.Length.ToString(CultureInfo.InvariantCulture), $"{todayBookings.Count(booking => booking.Status == BookingStatus.PendingPayment)} lượt chờ thanh toán", "active"),
-            new SummaryMetricDto("Tiền còn thu", FormatMoney(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning"),
-            new SummaryMetricDto("Tỷ lệ lấp đầy", $"{averageUtilization:0.#}%", "Tính theo giờ mở cửa đã cấu hình", "info"),
-            new SummaryMetricDto("Hủy và không đến", $"{(cancelledCount + noShowCount) * 100m / totalCount:0.#}%", $"{cancelledCount} hủy, {noShowCount} không đến", "danger")
+            new SummaryMetricDto("Doanh thu hôm nay", FormatMoney(todayRevenue), $"{completedAndActiveToday.Length} lượt đã ghi nhận", "success", "banknotes"),
+            new SummaryMetricDto(periodRevenueLabel, FormatMoney(monthRevenue), periodRevenueNote, "info", "chart-bar"),
+            new SummaryMetricDto("Lượt đặt hôm nay", todayBookings.Length.ToString(CultureInfo.InvariantCulture), $"{todayBookings.Count(booking => booking.Status == BookingStatus.PendingPayment)} lượt chờ thanh toán", "active", "calendar"),
+            new SummaryMetricDto("Tiền còn thu", FormatMoney(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning", "credit-card"),
+            new SummaryMetricDto("Tỷ lệ lấp đầy", $"{averageUtilization:0.#}%", "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
+            new SummaryMetricDto("Hủy và không đến", $"{(cancelledCount + noShowCount) * 100m / totalCount:0.#}%", $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
         };
 
         return new OwnerDashboardDto(
@@ -103,10 +105,10 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
 
         var metrics = new[]
         {
-            new SummaryMetricDto("Lịch hôm nay", operationalBookings.Length.ToString(CultureInfo.InvariantCulture), $"{upcoming.Length} lượt sắp bắt đầu", "info"),
-            new SummaryMetricDto("Đang sử dụng", operationalBookings.Count(booking => booking.Status == BookingStatus.InProgress).ToString(CultureInfo.InvariantCulture), "Theo trạng thái vận hành", "active"),
-            new SummaryMetricDto("Chờ xử lý", pending.Length.ToString(CultureInfo.InvariantCulture), "Chờ thanh toán hoặc xác nhận", "warning"),
-            new SummaryMetricDto("Khách còn nợ", paymentsDue.Length.ToString(CultureInfo.InvariantCulture), "Cần nhắc khi khách đến sân", "danger")
+            new SummaryMetricDto("Lịch hôm nay", operationalBookings.Length.ToString(CultureInfo.InvariantCulture), $"{upcoming.Length} lượt sắp bắt đầu", "info", "calendar"),
+            new SummaryMetricDto("Đang sử dụng", operationalBookings.Count(booking => booking.Status == BookingStatus.InProgress).ToString(CultureInfo.InvariantCulture), "Theo trạng thái vận hành", "active", "clock"),
+            new SummaryMetricDto("Chờ xử lý", pending.Length.ToString(CultureInfo.InvariantCulture), "Chờ thanh toán hoặc xác nhận", "warning", "clipboard-document-list"),
+            new SummaryMetricDto("Khách còn nợ", paymentsDue.Length.ToString(CultureInfo.InvariantCulture), "Cần nhắc khi khách đến sân", "danger", "credit-card")
         };
 
         return new StaffDashboardDto(
@@ -290,6 +292,27 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
 
     private static ReportDateRange NormalizeRange(DateOnly fromDate, DateOnly toDate)
         => fromDate <= toDate ? new ReportDateRange(fromDate, toDate) : new ReportDateRange(toDate, fromDate);
+
+    private static (string Label, string Note) ResolvePeriodRevenueHeader(ReportDateRange range, bool isMonthDashboard)
+    {
+        var isFullCalendarMonth = range.FromDate.Day == 1
+            && range.FromDate.Year == range.ToDate.Year
+            && range.FromDate.Month == range.ToDate.Month
+            && range.ToDate.Day == DateTime.DaysInMonth(range.FromDate.Year, range.FromDate.Month);
+
+        if (isMonthDashboard || isFullCalendarMonth)
+        {
+            return ("Doanh thu tháng", $"Từ {FormatDate(range.FromDate)} đến {FormatDate(range.ToDate)}");
+        }
+
+        if (range.FromDate == range.ToDate)
+        {
+            return ("Doanh thu trong ngày", $"Ngày {FormatDate(range.FromDate)}");
+        }
+
+        var dayCount = range.ToDate.DayNumber - range.FromDate.DayNumber + 1;
+        return ($"Doanh thu {dayCount} ngày", $"Từ {FormatDate(range.FromDate)} đến {FormatDate(range.ToDate)}");
+    }
 
     private static IReadOnlyList<DailyReportPointDto> BuildDailyPoints(IEnumerable<ReportBookingRecordDto> bookings, ReportDateRange range)
     {
