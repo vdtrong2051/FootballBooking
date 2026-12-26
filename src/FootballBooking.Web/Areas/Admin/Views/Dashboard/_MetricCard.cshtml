@@ -6,7 +6,7 @@
             <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel(string.IsNullOrWhiteSpace(Model.Icon) ? "chart-bar" : Model.Icon, "h-4 w-4")' />
         </span>
     </div>
-    <p class="fb4c-metric-value text-2xl font-bold text-ink">@Model.Value</p>
+    <p class="fb4c-metric-value whitespace-nowrap text-2xl font-bold text-ink">@Model.Value</p>
     @if (!string.IsNullOrWhiteSpace(Model.Note))
     {
         <p class="fb4c-metric-note text-xs text-muted">@Model.Note</p>
