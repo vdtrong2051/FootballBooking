@@ -5,7 +5,7 @@
 }
 
 @functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0} ₫/giờ", amount).Replace(",", ".");
+    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫/giờ", amount).Replace(",", ".");
     private static string FormatMinute(int? minute) => minute is null ? "--:--" : $"{minute.Value / 60:00}:{minute.Value % 60:00}";
     private static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy");
     private static string DayName(int day) => day switch

@@ -14,7 +14,7 @@
 }
 @functions {
     private static string Minute(int? value) => value is null ? "--:--" : $"{value.Value / 60:00}:{value.Value % 60:00}";
-    private static string Money(long value) => $"{value:N0} ₫/giờ";
+    private static string Money(long value) => $"{value:N0}\u00A0₫/giờ";
     private static string Day(int day) => day switch { 0 => "Chủ nhật", 1 => "Thứ hai", 2 => "Thứ ba", 3 => "Thứ tư", 4 => "Thứ năm", 5 => "Thứ sáu", 6 => "Thứ bảy", _ => "Không rõ" };
 }
 <section class="bg-white pb-8 pt-8 sm:pb-12 sm:pt-10">

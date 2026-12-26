@@ -7,7 +7,7 @@
     var totalCommission = Model.Sum(item => item.Salary.CommissionPay);
 }
 @functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
+    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
 }
 
 <div class="space-y-5">
@@ -51,17 +51,17 @@
         else
         {
             <div class="overflow-x-auto">
-                <table class="min-w-full text-left text-sm">
+                <table class="fb-table fb4c-responsive-table fb4c-staff-table text-left text-sm">
                     <thead class="border-b border-line text-xs uppercase text-muted">
                         <tr>
                             <th class="py-2 pr-3">Nhân viên</th>
                             <th class="py-2 pr-3">Trạng thái</th>
                             <th class="py-2 pr-3">Phân quyền</th>
                             <th class="py-2 pr-3 text-right">Lương cứng</th>
-                            <th class="py-2 pr-3 text-right">Lương giờ công</th>
+                            <th class="py-2 pr-3 text-right">Giờ công</th>
                             <th class="py-2 pr-3 text-right">Hoa hồng</th>
                             <th class="py-2 pr-3 text-right">Thực lĩnh</th>
-                            <th class="py-2 text-right">Thao tác</th>
+                            <th class="fb4c-actions-cell py-2 text-right">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
@@ -69,38 +69,44 @@
                         {
                             var isActive = staff.AccountStatus == FootballBooking.Domain.Users.AccountStatus.Active;
                             <tr>
-                                <td class="py-3 pr-3">
-                                    <p class="font-semibold text-ink">@staff.FullName</p>
-                                    <p class="text-xs text-muted">@staff.Email</p>
+                                <td data-label="Nhân viên" class="py-3 pr-3">
+                                    <div>
+                                        <p class="font-semibold text-ink">@staff.FullName</p>
+                                        <p class="text-xs text-muted">@staff.Email</p>
+                                    </div>
                                 </td>
-                                <td class="py-3 pr-3">
+                                <td data-label="Trạng thái" class="py-3 pr-3 whitespace-nowrap">
                                     <partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(staff.StatusLabel, staff.StatusTone)' />
                                 </td>
-                                <td class="py-3 pr-3">
-                                    <div class="flex flex-wrap gap-1">
+                                <td data-label="Phân quyền" class="py-3 pr-3">
+                                    <div class="flex flex-wrap justify-end gap-1 md:justify-start">
                                         @foreach (var permission in staff.Permissions)
                                         {
-                                            <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">@StaffPermissions.Label(permission)</span>
+                                            <span class="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">@StaffPermissions.Label(permission)</span>
                                         }
                                     </div>
                                 </td>
-                                <td class="py-3 pr-3 text-right font-medium text-ink">@FormatMoney(staff.Salary.BaseSalary)</td>
-                                <td class="py-3 pr-3 text-right text-muted">
-                                    <p class="font-medium text-ink">@FormatMoney(staff.Salary.HourlyPay)</p>
-                                    <p class="text-xs">@staff.Salary.StandardHours giờ × @FormatMoney(staff.Salary.HourlyRate)</p>
+                                <td data-label="Lương cứng" class="fb4c-money py-3 pr-3 text-right font-medium text-ink">@FormatMoney(staff.Salary.BaseSalary)</td>
+                                <td data-label="Giờ công" class="py-3 pr-3 text-right text-muted">
+                                    <div>
+                                        <p class="fb4c-money font-medium text-ink">@FormatMoney(staff.Salary.HourlyPay)</p>
+                                        <p class="whitespace-nowrap text-xs">@staff.Salary.StandardHours giờ × @FormatMoney(staff.Salary.HourlyRate)</p>
+                                    </div>
                                 </td>
-                                <td class="py-3 pr-3 text-right text-muted">
-                                    <p class="font-medium text-ink">@FormatMoney(staff.Salary.CommissionPay)</p>
-                                    <p class="text-xs">@staff.Salary.CommissionPercent% · @staff.HandledBookingsCount ca</p>
+                                <td data-label="Hoa hồng" class="py-3 pr-3 text-right text-muted">
+                                    <div>
+                                        <p class="fb4c-money font-medium text-ink">@FormatMoney(staff.Salary.CommissionPay)</p>
+                                        <p class="whitespace-nowrap text-xs">@staff.Salary.CommissionPercent% · @staff.HandledBookingsCount ca</p>
+                                    </div>
                                 </td>
-                                <td class="py-3 pr-3 text-right font-semibold text-brand-900">@FormatMoney(staff.Salary.TotalSalary)</td>
-                                <td class="py-3">
-                                    <div class="flex justify-end gap-2">
-                                        <a class="fb-button fb-button-secondary px-3 py-1.5 text-xs" href="/admin/staff/@staff.Id/edit">Sửa lương &amp; quyền</a>
+                                <td data-label="Thực lĩnh" class="fb4c-money py-3 pr-3 text-right font-semibold text-brand-900">@FormatMoney(staff.Salary.TotalSalary)</td>
+                                <td data-label="Thao tác" class="fb4c-actions-cell py-3">
+                                    <div class="flex justify-end gap-1.5">
+                                        <a class="fb-button fb-button-secondary min-h-9 px-2.5 py-1.5 text-xs" href="/admin/staff/@staff.Id/edit" title="Sửa lương &amp; quyền">Sửa quyền</a>
                                         <form method="post" action="/admin/staff/@staff.Id/toggle">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="isActive" value="@(!isActive)" />
-                                            <button class="fb-button @(isActive ? "fb-button-danger" : "fb-button-secondary") px-3 py-1.5 text-xs" type="submit">
+                                            <button class="fb-button @(isActive ? "fb-button-danger" : "fb-button-secondary") min-h-9 px-2.5 py-1.5 text-xs" type="submit">
                                                 @(isActive ? "Khóa" : "Mở khóa")
                                             </button>
                                         </form>

@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<IReportStore, EfReportStore>();
 
         services.AddScoped<DevelopmentFieldSeeder>();
+        services.AddHostedService<FieldBootstrapService>();
         services.AddScoped<DevelopmentCommerceSeeder>();
         services.AddScoped<DevelopmentOperationsSeeder>();
 

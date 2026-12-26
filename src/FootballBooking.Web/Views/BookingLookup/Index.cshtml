@@ -4,7 +4,7 @@
     ViewData["Title"] = "Tra cứu đặt sân";
 }
 @functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
+    private static string FormatMoney(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
     private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
 }
 

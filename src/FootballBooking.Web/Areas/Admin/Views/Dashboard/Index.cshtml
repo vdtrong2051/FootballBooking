@@ -191,5 +191,5 @@
 @functions {
     private static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy");
     private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-    private static string FormatMoney(long amount) => amount.ToString("N0").Replace(",", ".") + " ₫";
+    private static string FormatMoney(long amount) => amount.ToString("N0").Replace(",", ".") + "\u00A0₫";
 }

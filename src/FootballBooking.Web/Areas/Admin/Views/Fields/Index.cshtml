@@ -2,7 +2,7 @@
 @using FootballBooking.Domain.Fields
 
 @functions {
-    private static string FormatMoney(long? amount) => amount is null ? "Chưa có giá" : string.Format("{0:N0} ₫/giờ", amount).Replace(",", ".");
+    private static string FormatMoney(long? amount) => amount is null ? "Chưa có giá" : string.Format("{0:N0}\u00A0₫/giờ", amount).Replace(",", ".");
     private static string StatusLabel(FieldStatus status) => status switch
     {
         FieldStatus.Active => "Đang hoạt động",
@@ -31,7 +31,7 @@
 
     <section class="fb-card overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="fb-table">
+            <table class="fb-table fb4c-responsive-table">
                 <thead>
                     <tr>
                         <th>Mã</th>
@@ -40,28 +40,28 @@
                         <th>Loại</th>
                         <th>Giá từ</th>
                         <th>Trạng thái</th>
-                        <th class="text-right">Thao tác</th>
+                        <th class="fb4c-actions-cell text-right">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line bg-white">
                     @foreach (var field in Model)
                     {
                         <tr>
-                            <td class="font-medium">@field.Code</td>
-                            <td>
+                            <td data-label="Mã" class="font-medium whitespace-nowrap">@field.Code</td>
+                            <td data-label="Sân">
                                 <div class="flex items-center gap-3">
                                     <img class="h-12 w-20 rounded-ui border border-line object-cover" src="@(field.CoverImagePath ?? "/images/fields/san-5a.svg")" alt="@(field.CoverImageAltText ?? field.Name)" />
-                                    <div>
-                                        <p class="font-medium">@field.Name</p>
+                                    <div class="text-left">
+                                        <p class="font-medium whitespace-nowrap">@field.Name</p>
                                         <p class="text-xs text-muted">@field.Slug</p>
                                     </div>
                                 </div>
                             </td>
-                            <td>@(field.ZoneName ?? "Chưa phân khu")</td>
-                            <td>@field.FieldType</td>
-                            <td>@FormatMoney(field.PriceFrom)</td>
-                            <td><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(StatusLabel(field.Status), StatusTone(field.Status))' /></td>
-                            <td class="text-right">
+                            <td data-label="Khu" class="whitespace-nowrap">@(field.ZoneName ?? "Chưa phân khu")</td>
+                            <td data-label="Loại" class="whitespace-nowrap">@field.FieldType</td>
+                            <td data-label="Giá từ" class="fb4c-money">@FormatMoney(field.PriceFrom)</td>
+                            <td data-label="Trạng thái" class="whitespace-nowrap"><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(StatusLabel(field.Status), StatusTone(field.Status))' /></td>
+                            <td data-label="Thao tác" class="fb4c-actions-cell text-right">
                                 <div class="flex justify-end gap-2">
                                     <a class="fb-button fb-button-secondary min-h-9 px-3" href="/admin/fields/@field.Id">Xem</a>
                                     <a class="fb-button fb-button-secondary min-h-9 px-3" href="/admin/fields/@field.Id/edit">Sửa</a>

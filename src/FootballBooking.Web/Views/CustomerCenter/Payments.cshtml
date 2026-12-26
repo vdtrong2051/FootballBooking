@@ -5,7 +5,7 @@
     ViewData["AccountSection"] = "payments";
 }
 @functions {
-    private static string Money(long value) => $"{value:N0} ₫";
+    private static string Money(long value) => $"{value:N0}\u00A0₫";
     private static string AttemptStatus(FootballBooking.Domain.Payments.PaymentAttemptStatus status) => status switch
     {
         FootballBooking.Domain.Payments.PaymentAttemptStatus.Pending => "Chờ thanh toán",

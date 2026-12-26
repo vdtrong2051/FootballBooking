@@ -6,7 +6,7 @@
     var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime);
 }
 @functions {
-    private static string Money(long amount) => $"{amount:N0} ₫";
+    private static string Money(long amount) => $"{amount:N0}\u00A0₫";
     private static string Clock(int minute) => $"{minute / 60:00}:{minute % 60:00}";
 }
 <section class="fb4b-bookings-panel fb-account-section">

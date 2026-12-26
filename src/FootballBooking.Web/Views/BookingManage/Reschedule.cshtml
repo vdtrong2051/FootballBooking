@@ -6,7 +6,7 @@
         : $"/booking/manage/customer/{Model.BookingId}/reschedule";
 }
 @functions {
-    private static string Money(long x) => $"{x:N0} ₫";
+    private static string Money(long x) => $"{x:N0}\u00A0₫";
     private static string Clock(int x) => $"{x / 60:00}:{x % 60:00}";
 }
 <section class="fb-container py-8">

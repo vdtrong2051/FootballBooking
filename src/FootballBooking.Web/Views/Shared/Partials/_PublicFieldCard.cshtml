@@ -8,7 +8,7 @@
             "san-7a" => "https://images.unsplash.com/photo-1577223625816-7546f13df25d?auto=format&fit=crop&w=920&q=80",
             _ => "https://images.unsplash.com/photo-1556056504-5c7696c4c28d?auto=format&fit=crop&w=920&q=80"
         };
-    var price = Model.PriceFrom is null ? "Liên hệ giá" : $"Từ {Model.PriceFrom.Value:N0} ₫/giờ";
+    var price = Model.PriceFrom is null ? "Liên hệ giá" : $"Từ {Model.PriceFrom.Value:N0}\u00A0₫/giờ";
 }
 <article class="fb4-field-card">
     <a class="fb4-field-media block" href="/fields/@Model.Slug" aria-label="Xem chi tiết @Model.Name">

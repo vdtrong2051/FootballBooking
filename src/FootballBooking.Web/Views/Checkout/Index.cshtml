@@ -8,7 +8,7 @@
     var active = Model.Attempts.FirstOrDefault(x => x.Status == PaymentAttemptStatus.Pending && x.ExpiresAtUtc > now);
 }
 @functions {
-    private static string Money(long value) => string.Format("{0:N0} ₫", value).Replace(",", ".");
+    private static string Money(long value) => string.Format("{0:N0}\u00A0₫", value).Replace(",", ".");
     private static string Minute(int value) => $"{value / 60:00}:{value % 60:00}";
 }
 

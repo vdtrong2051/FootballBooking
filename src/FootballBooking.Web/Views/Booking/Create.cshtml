@@ -14,7 +14,7 @@
     var previewValid = preview?.IsValid == true;
 }
 @functions {
-    private static string Money(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
+    private static string Money(long amount) => string.Format("{0:N0}\u00A0₫", amount).Replace(",", ".");
     private static string Minute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
 }
 <section class="fb4b-booking-head border-b border-line bg-white">
