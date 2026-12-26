@@ -55,7 +55,7 @@
         else
         {
             <div class="overflow-x-auto">
-                <table class="fb-table">
+                <table class="fb-table fb4c-responsive-table">
                     <thead>
                         <tr>
                             <th>Mã đặt sân</th>
@@ -64,20 +64,20 @@
                             <th>Ngày giờ</th>
                             <th>Trạng thái</th>
                             <th>Tổng tiền</th>
-                            <th class="text-right">Thao tác</th>
+                            <th class="fb4c-actions-cell text-right">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line bg-white">
                         @foreach (var booking in Model.Bookings)
                         {
                             <tr>
-                                <td class="font-semibold">@booking.BookingCode</td>
-                                <td><div class="font-medium">@booking.CustomerName</div><div class="text-xs text-muted">@booking.CustomerPhone</div></td>
-                                <td>@booking.FieldName</td>
-                                <td>@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
-                                <td><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(BookingLabels.Status(booking.Status), BookingLabels.StatusTone(booking.Status))' /></td>
-                                <td>@VietnameseDisplay.Money(booking.TotalAmount)</td>
-                                <td class="text-right"><a class="fb-button fb-button-secondary" href="/admin/bookings/@booking.Id">Xem</a></td>
+                                <td data-label="Mã đặt sân" class="font-semibold whitespace-nowrap">@booking.BookingCode</td>
+                                <td data-label="Khách"><div><div class="font-medium">@booking.CustomerName</div><div class="text-xs text-muted">@booking.CustomerPhone</div></div></td>
+                                <td data-label="Sân" class="whitespace-nowrap">@booking.FieldName</td>
+                                <td data-label="Ngày giờ" class="whitespace-nowrap">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
+                                <td data-label="Trạng thái" class="whitespace-nowrap"><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(BookingLabels.Status(booking.Status), BookingLabels.StatusTone(booking.Status))' /></td>
+                                <td data-label="Tổng tiền" class="fb4c-money font-medium">@VietnameseDisplay.Money(booking.TotalAmount)</td>
+                                <td data-label="Thao tác" class="fb4c-actions-cell text-right"><a class="fb-button fb-button-secondary min-h-9 px-3" href="/admin/bookings/@booking.Id">Xem</a></td>
                             </tr>
                         }
                     </tbody>

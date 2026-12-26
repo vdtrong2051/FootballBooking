@@ -8,7 +8,7 @@
     <h1 class="text-xl font-semibold text-ink">Thanh toán</h1>
     <p class="mt-1 text-sm text-muted">Theo dõi các lượt đặt sân còn cần ghi nhận cọc hoặc thu thêm tại sân.</p>
     <div class="mt-4 overflow-x-auto">
-        <table class="min-w-full text-left text-sm">
+        <table class="fb-table fb4c-responsive-table min-w-full text-left text-sm">
             <thead class="border-b border-line text-xs uppercase text-muted">
                 <tr>
                     <th class="py-2 pr-3">Mã đặt sân</th>
@@ -23,12 +23,12 @@
                 @foreach (var booking in Model.Bookings.Take(50))
                 {
                     <tr>
-                        <td class="py-2 pr-3"><a class="font-medium text-brand-800 hover:text-brand-900" href="/admin/bookings/@booking.Id">@booking.BookingCode</a></td>
-                        <td class="py-2 pr-3">@booking.CustomerName</td>
-                        <td class="py-2 pr-3 text-muted">@booking.FieldName</td>
-                        <td class="py-2 pr-3 text-muted">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
-                        <td class="py-2 pr-3">@BookingLabels.PaymentStatus(booking.PaymentStatus)</td>
-                        <td class="py-2 text-right font-medium text-ink">@VietnameseDisplay.Money(booking.TotalAmount)</td>
+                        <td data-label="Mã đặt sân" class="py-2 pr-3 whitespace-nowrap"><a class="font-medium text-brand-800 hover:text-brand-900" href="/admin/bookings/@booking.Id">@booking.BookingCode</a></td>
+                        <td data-label="Khách hàng" class="py-2 pr-3">@booking.CustomerName</td>
+                        <td data-label="Sân" class="py-2 pr-3 whitespace-nowrap text-muted">@booking.FieldName</td>
+                        <td data-label="Ngày giờ" class="py-2 pr-3 whitespace-nowrap text-muted">@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
+                        <td data-label="Thanh toán" class="py-2 pr-3 whitespace-nowrap">@BookingLabels.PaymentStatus(booking.PaymentStatus)</td>
+                        <td data-label="Tổng tiền" class="fb4c-money py-2 text-right font-medium text-ink">@VietnameseDisplay.Money(booking.TotalAmount)</td>
                     </tr>
                 }
             </tbody>
