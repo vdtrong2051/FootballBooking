@@ -1,5 +1,7 @@
 using System.Globalization;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Common.Formatting;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Web.ViewModels.Bookings;
@@ -12,7 +14,7 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/schedule")]
 [Authorize(Policy = "CanManageSchedule")]
-public sealed class ScheduleController(IBookingService bookingService, IFieldService fieldService) : Controller
+public sealed class ScheduleController(IBookingService bookingService, IFieldService fieldService, ISystemClock clock) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(
@@ -28,7 +30,7 @@ public sealed class ScheduleController(IBookingService bookingService, IFieldSer
             new("Lịch sân")
         };
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = VietnameseDisplay.BusinessDate(clock.UtcNow);
         var selectedDate = ParseIsoDate(date) ?? today;
         var recentBookings = await bookingService.ListAdminBookingsAsync(null, fieldId, status, cancellationToken);
         return View(new AdminScheduleViewModel
@@ -49,7 +51,7 @@ public sealed class ScheduleController(IBookingService bookingService, IFieldSer
         BookingStatus? status = null,
         CancellationToken cancellationToken = default)
     {
-        var startDate = ParseIsoDate(start) ?? DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        var startDate = ParseIsoDate(start) ?? VietnameseDisplay.BusinessDate(clock.UtcNow);
         var endDate = ParseIsoDate(end) ?? startDate.AddDays(7);
         var events = await bookingService.ListScheduleEventsAsync(startDate, endDate, fieldId, status, cancellationToken);
 

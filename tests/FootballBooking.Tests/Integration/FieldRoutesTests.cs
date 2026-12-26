@@ -219,6 +219,20 @@ public sealed class FieldRoutesTests
     }
 
     [Fact]
+    public async Task Schedule_ExplicitExpiredFilter_ReturnsExpiredBookings_WhileDefaultExcludesThem()
+    {
+        await using var factory = await CreateSeededFactoryAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DevelopmentOperationsSeeder>().SeedAsync();
+        var service = scope.ServiceProvider.GetRequiredService<FootballBooking.Application.Bookings.IBookingService>();
+        var date = new DateOnly(2026, 7, 26);
+        var all = await service.ListScheduleEventsAsync(date, date.AddDays(1), null);
+        var expired = await service.ListScheduleEventsAsync(date, date.AddDays(1), null, FootballBooking.Domain.Bookings.BookingStatus.Expired);
+        Assert.DoesNotContain(all, item => item.Status == FootballBooking.Domain.Bookings.BookingStatus.Expired);
+        Assert.Contains(expired, item => item.Status == FootballBooking.Domain.Bookings.BookingStatus.Expired);
+    }
+
+    [Fact]
     public async Task AdminScheduleAndBookingCreate_WhenFilteredAndPrefilled_ApplyStatusDateAndSlotParameters()
     {
         await using var factory = await CreateSeededFactoryAsync();
@@ -228,7 +242,8 @@ public sealed class FieldRoutesTests
         var fields = await fieldService.ListAdminFieldsAsync();
         var fieldId = fields[0].Id;
 
-        var scheduleController = new FootballBooking.Web.Areas.Admin.Controllers.ScheduleController(bookingService, fieldService);
+        var clock = scope.ServiceProvider.GetRequiredService<ISystemClock>();
+        var scheduleController = new FootballBooking.Web.Areas.Admin.Controllers.ScheduleController(bookingService, fieldService, clock);
         var indexResult = Assert.IsType<Microsoft.AspNetCore.Mvc.ViewResult>(
             await scheduleController.Index(fieldId, FootballBooking.Domain.Bookings.BookingStatus.PendingPayment, "2026-07-26", CancellationToken.None));
         var scheduleModel = Assert.IsType<FootballBooking.Web.ViewModels.Bookings.AdminScheduleViewModel>(indexResult.Model);
@@ -237,7 +252,7 @@ public sealed class FieldRoutesTests
         Assert.Equal(FootballBooking.Domain.Bookings.BookingStatus.PendingPayment, scheduleModel.Status);
         Assert.Equal("2026-07-26", scheduleModel.InitialDateText);
 
-        var bookingsController = new FootballBooking.Web.Areas.Admin.Controllers.BookingsController(bookingService, fieldService);
+        var bookingsController = new FootballBooking.Web.Areas.Admin.Controllers.BookingsController(bookingService, fieldService, clock);
         var createResult = Assert.IsType<Microsoft.AspNetCore.Mvc.ViewResult>(
             await bookingsController.Create(fieldId, "2026-07-26", 1080, CancellationToken.None));
         var createModel = Assert.IsType<FootballBooking.Web.ViewModels.Bookings.BookingCreateViewModel>(createResult.Model);

@@ -18,7 +18,7 @@
             <div><label class="fb-label" for="FirstDateText">Ngày đầu tiên (dd/MM/yyyy)</label><input class="fb-input" id="FirstDateText" name="FirstDateText" value="@Model.FirstDateText" required /></div>
             <div><label class="fb-label" for="StartMinute">Giờ bắt đầu</label>
                 <select class="fb-input" id="StartMinute" name="StartMinute">
-                    @for (var m = 0; m <= 1440 - Model.DurationMinutes; m += 15) { <option value="@m" selected="@(m == Model.StartMinute)">@($"{m / 60:00}:{m % 60:00}")</option> }
+                    @for (var m = 0; m <= 1440 - Model.DurationMinutes; m += 15) { <option value="@m" selected="@(m == Model.StartMinute)">@VietnameseDisplay.Minute(m)</option> }
                 </select>
             </div>
             <div><label class="fb-label" for="DurationMinutes">Thời lượng mỗi buổi</label>

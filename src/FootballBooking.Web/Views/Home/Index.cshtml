@@ -2,9 +2,7 @@
 @{
     ViewData["Title"] = "Trang chủ";
 }
-@functions {
-    private static string Money(long value) => $"{value:N0} ₫";
-}
+@functions {}
 <section class="fb4-hero relative overflow-hidden text-white">
     <div class="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-white/10"></div>
     <div class="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-white/5 blur-3xl"></div>
@@ -61,7 +59,7 @@
     <section><div class="mb-5 flex items-end justify-between gap-3"><div><p class="fb4-kicker">Tiện ích</p><h2 class="fb4-heading mt-2">Dịch vụ đi kèm</h2></div><a class="text-sm font-semibold text-brand-800 hover:underline" href="/services">Xem dịch vụ</a></div>
         <div class="fb4-surface divide-y divide-line">
             @if (Model.Services.Count == 0) { <p class="p-6 text-sm text-muted">Chưa có dịch vụ mở bán.</p> }
-            else { @foreach (var service in Model.Services.Take(4)) { <div class="flex items-center justify-between gap-4 px-5 py-4"><div class="min-w-0"><h3 class="font-semibold text-ink">@service.Name</h3><p class="text-xs text-muted">@service.UnitName</p></div><span class="shrink-0 font-bold text-brand-800">@Money(service.UnitPrice)</span></div> } }
+            else { @foreach (var service in Model.Services.Take(4)) { <div class="flex items-center justify-between gap-4 px-5 py-4"><div class="min-w-0"><h3 class="font-semibold text-ink">@service.Name</h3><p class="text-xs text-muted">@service.UnitName</p></div><span class="shrink-0 font-bold text-brand-800">@VietnameseDisplay.Money(service.UnitPrice)</span></div> } }
         </div>
     </section>
     <section><div class="mb-5 flex items-end justify-between gap-3"><div><p class="fb4-kicker">Ưu đãi</p><h2 class="fb4-heading mt-2">Khuyến mãi hiện có</h2></div><a class="text-sm font-semibold text-brand-800 hover:underline" href="/promotions">Xem ưu đãi</a></div>

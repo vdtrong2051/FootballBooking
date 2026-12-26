@@ -21,8 +21,7 @@
     discount: byId('gd1-price-discount'), total: byId('gd1-price-total'),
     deposit: byId('gd1-price-deposit'),
   };
-  const money = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} ₫`;
-  const minute = (value) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+  const { money, discount, minute } = globalThis.VietnameseDisplay;
   const isDate = (value) => /^\d{2}\/\d{2}\/\d{4}$/.test(value.trim());
   let revision = 0;
   let availabilityAbort = null;
@@ -57,10 +56,9 @@
     byId('gd1-price-segments').replaceChildren();
     prices.court.textContent = money(0);
     prices.services.textContent = money(0);
-    prices.discount.textContent = `-${money(0)}`;
+    prices.discount.textContent = discount(0);
     prices.total.textContent = money(0);
     prices.deposit.textContent = money(0);
-    byId('gd1-mobile-total').textContent = money(0);
   }
 
   function updateSummary() {
@@ -166,10 +164,9 @@
     }
     prices.court.textContent = money(data.courtAmount);
     prices.services.textContent = money(data.serviceAmount);
-    prices.discount.textContent = `-${money(data.discountAmount)}`;
+    prices.discount.textContent = discount(data.discountAmount);
     prices.total.textContent = money(data.totalAmount);
     prices.deposit.textContent = money(data.depositRequiredAmount);
-    byId('gd1-mobile-total').textContent = money(data.totalAmount);
   }
 
   async function updateQuote() {
@@ -205,7 +202,8 @@
         clearQuote(data.message || 'Dữ liệu báo giá không hợp lệ.');
         return;
       }
-      renderPrice(data);
+      if (data.isValid) renderPrice(data);
+      else clearQuote('Không thể đặt với các lựa chọn hiện tại.');
       showErrors(data.errors);
       enableSubmit(Boolean(data.isValid));
       quoteStatus.textContent = data.isValid
@@ -218,8 +216,9 @@
   }
 
   function debounceQuote() {
-    enableSubmit(false);
-    quoteStatus.textContent = 'Đang cập nhật báo giá...';
+    ++revision;
+    quoteAbort?.abort();
+    clearQuote('Đang cập nhật báo giá...');
     clearTimeout(timer);
     timer = setTimeout(updateQuote, 300);
   }
@@ -230,8 +229,10 @@
   field.addEventListener('change', updateAvailability);
   duration.addEventListener('change', updateAvailability);
   date.addEventListener('input', () => {
-    enableSubmit(false);
-    quoteStatus.textContent = 'Đang kiểm tra ngày và khung giờ...';
+    ++revision;
+    availabilityAbort?.abort();
+    quoteAbort?.abort();
+    clearQuote('Đang kiểm tra ngày và khung giờ...');
     clearTimeout(timer);
     timer = setTimeout(updateAvailability, 350);
   });
@@ -294,5 +295,24 @@
     if (!document.hidden && !submissionChecking && !submissionVerified)
       updateAvailability({ preserveSelection: true });
   }, 15000);
+  const steps = [...document.querySelectorAll('.fb4b-stepper a[href^="#booking-step-"]')];
+  const headings = steps.map(link => document.querySelector(link.getAttribute('href')));
+  function selectStep(index) {
+    steps.forEach((link, i) => {
+      if (i === index) link.setAttribute('aria-current', 'step');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  steps.forEach((link, index) => link.addEventListener('click', event => {
+    if (!headings[index]) return;
+    event.preventDefault();
+    selectStep(index);
+    headings[index].focus({ preventScroll: true });
+    headings[index].scrollIntoView({ block: 'start' });
+  }));
+  form.addEventListener('focusin', event => {
+    const index = headings.findLastIndex(heading => heading && (heading === event.target || (heading.compareDocumentPosition(event.target) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    if (index >= 0) selectStep(index);
+  });
   updateSummary();
 })();

@@ -43,7 +43,7 @@
                 <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="font-semibold text-ink">Biểu đồ thác nước doanh thu</h2>
-                        <p class="text-sm text-muted">Cầu nối &amp; lũy kế từ @FormatDate(owner.Range.FromDate) đến @FormatDate(owner.Range.ToDate)</p>
+                        <p class="text-sm text-muted">Cầu nối &amp; lũy kế từ @VietnameseDisplay.Date(owner.Range.FromDate) đến @VietnameseDisplay.Date(owner.Range.ToDate)</p>
                     </div>
                     <a class="fb-button fb-button-secondary" href="/admin/reports">Xem báo cáo</a>
                 </div>
@@ -101,10 +101,10 @@
                         {
                             <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                                 <div>
-                                    <p class="font-semibold text-ink">@FormatMinute(hour.StartMinute)</p>
+                                    <p class="font-semibold text-ink">@VietnameseDisplay.Minute(hour.StartMinute)</p>
                                     <p class="text-muted">@hour.BookingCount lượt đặt sân</p>
                                 </div>
-                                <span class="font-semibold text-ink">@FormatMoney(hour.RevenueAmount)</span>
+                                <span class="font-semibold text-ink">@VietnameseDisplay.Money(hour.RevenueAmount)</span>
                             </div>
                         }
                     }
@@ -126,7 +126,7 @@
                 <div class="flex items-center justify-between border-b border-line px-4 py-3">
                     <div>
                         <h2 class="font-semibold text-ink">Lịch hôm nay</h2>
-                        <p class="text-sm text-muted">@FormatDate(staff.Today)</p>
+                        <p class="text-sm text-muted">@VietnameseDisplay.Date(staff.Today)</p>
                     </div>
                     <a class="text-sm font-semibold text-brand-800 hover:text-brand-900" href="/admin/schedule">Mở lịch sân</a>
                 </div>
@@ -172,7 +172,7 @@
                             @foreach (var block in staff.FieldBlocks)
                             {
                                 <div class="px-4 py-3 text-sm">
-                                    <p class="font-medium text-ink">@block.FieldName · @FormatMinute(block.StartMinute) - @FormatMinute(block.EndMinute)</p>
+                                    <p class="font-medium text-ink">@block.FieldName · @VietnameseDisplay.Minute(block.StartMinute) - @VietnameseDisplay.Minute(block.EndMinute)</p>
                                     <p class="mt-1 text-muted">@block.Reason</p>
                                 </div>
                             }
@@ -189,7 +189,5 @@
 }
 
 @functions {
-    private static string FormatDate(DateOnly date) => date.ToString("dd/MM/yyyy");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-    private static string FormatMoney(long amount) => amount.ToString("N0").Replace(",", ".") + " ₫";
-}
+
+}

@@ -3,10 +3,7 @@
 @{
     ViewData["Title"] = "Lịch đặt sân";
 }
-@functions {
-    private static string FormatMoney(long amount) => string.Format("{0:N0} ₫", amount).Replace(",", ".");
-    private static string FormatMinute(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-}
+
 
 <div class="fb4c-list-page space-y-6">
     <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
@@ -77,9 +74,9 @@
                                 <td class="font-semibold">@booking.BookingCode</td>
                                 <td><div class="font-medium">@booking.CustomerName</div><div class="text-xs text-muted">@booking.CustomerPhone</div></td>
                                 <td>@booking.FieldName</td>
-                                <td>@booking.BookingDate.ToString("dd/MM/yyyy") · @FormatMinute(booking.StartMinute) - @FormatMinute(booking.EndMinute)</td>
+                                <td>@VietnameseDisplay.Date(booking.BookingDate) · @VietnameseDisplay.Minute(booking.StartMinute) - @VietnameseDisplay.Minute(booking.EndMinute)</td>
                                 <td><partial name="~/Views/Shared/Partials/_StatusBadge.cshtml" model='new StatusBadgeViewModel(BookingLabels.Status(booking.Status), BookingLabels.StatusTone(booking.Status))' /></td>
-                                <td>@FormatMoney(booking.TotalAmount)</td>
+                                <td>@VietnameseDisplay.Money(booking.TotalAmount)</td>
                                 <td class="text-right"><a class="fb-button fb-button-secondary" href="/admin/bookings/@booking.Id">Xem</a></td>
                             </tr>
                         }
