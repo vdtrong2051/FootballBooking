@@ -120,6 +120,7 @@ public sealed class FieldServiceTests
         public Task<IReadOnlyList<FieldZoneDto>> ListAsync(bool activeOnly, CancellationToken ct) => Task.FromResult<IReadOnlyList<FieldZoneDto>>([]);
         public Task<FieldZone?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult<FieldZone?>(null);
         public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> IsActiveAsync(Guid id, CancellationToken ct) => Task.FromResult(id == activeZoneId);
         public Task<int> CountFieldsAsync(Guid id, CancellationToken ct) => Task.FromResult(0);
         public Task AddAsync(FieldZone zone, CancellationToken ct) => Task.CompletedTask;

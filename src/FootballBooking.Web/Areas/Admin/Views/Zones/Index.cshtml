@@ -1,56 +1,108 @@
 @model IReadOnlyList<FootballBooking.Application.Fields.FieldZoneDto>
+@using FootballBooking.Application.Fields
 @{
     ViewData["Title"] = "Quản lý phân khu";
+    var failedForm = ViewData["FailedZoneForm"] as FieldZoneEditorCommand;
+    var failedZoneId = failedForm?.Id ?? ViewData["FailedZoneId"] as Guid?;
+    var errorMessage = ViewData["ErrorMessage"] as string ?? TempData["ErrorMessage"] as string;
+    var createFailed = failedForm is not null && failedForm.Id is null;
 }
-<div class="space-y-5">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-semibold text-ink">Phân khu sân bóng</h1>
+<div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="fb4c-page-heading flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-ink">Phân khu sân bóng</h1>
+            <p class="mt-1 text-sm text-muted">Mỗi phân khu có mã và tên riêng biệt. Chỉ xóa được phân khu khi không còn sân trực thuộc.</p>
+        </div>
         <a href="/admin/fields" class="fb-button fb-button-secondary">Danh sách sân</a>
     </div>
+
     @if (TempData["SuccessMessage"] is string success)
-    { <p class="rounded-lg bg-green-50 p-3 text-green-800">@success</p> }
-    @if (TempData["ErrorMessage"] is string error)
-    { <p class="rounded-lg bg-red-50 p-3 text-red-800">@error</p> }
-    <section class="fb-card p-4">
-        <h2 class="font-semibold">Thêm phân khu</h2>
-        <form method="post" action="/admin/zones/save" class="mt-3 grid gap-3 sm:grid-cols-2">
+    {
+        <div class="rounded-ui border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800" role="status">@success</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="rounded-ui border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">@errorMessage</div>
+    }
+
+    <section class="fb-card p-5 @(createFailed ? "ring-1 ring-red-300" : "")">
+        <h2 class="font-semibold text-ink">Thêm phân khu</h2>
+        @if (createFailed && !string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <p class="mt-2 text-sm text-red-700" role="alert">@errorMessage</p>
+        }
+        <form method="post" action="/admin/zones/save" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             @Html.AntiForgeryToken()
-            <div><label class="fb-label">Mã khu</label><input class="fb-input" name="Code" maxlength="20" required placeholder="A" /></div>
-            <div><label class="fb-label">Tên khu</label><input class="fb-input" name="Name" maxlength="100" required placeholder="Khu A" /></div>
-            <div><label class="fb-label">Mô tả</label><input class="fb-input" name="Description" maxlength="500" /></div>
-            <div><label class="fb-label">Thứ tự</label><input class="fb-input" name="SortOrder" type="number" min="0" max="10000" value="0" /></div>
+            <div>
+                <label class="fb-label" for="create-zone-code">Mã khu</label>
+                <input class="fb-input" id="create-zone-code" name="Code" maxlength="20" required placeholder="D" value="@(createFailed ? failedForm?.Code : null)" />
+            </div>
+            <div>
+                <label class="fb-label" for="create-zone-name">Tên khu</label>
+                <input class="fb-input" id="create-zone-name" name="Name" maxlength="100" required placeholder="Khu D" value="@(createFailed ? failedForm?.Name : null)" />
+            </div>
+            <div>
+                <label class="fb-label" for="create-zone-desc">Mô tả</label>
+                <input class="fb-input" id="create-zone-desc" name="Description" maxlength="500" placeholder="Ghi chú ngắn" value="@(createFailed ? failedForm?.Description : null)" />
+            </div>
+            <div>
+                <label class="fb-label" for="create-zone-sort">Thứ tự</label>
+                <input class="fb-input" id="create-zone-sort" name="SortOrder" type="number" min="0" max="10000" value="@(createFailed ? failedForm?.SortOrder : 0)" />
+            </div>
             <input type="hidden" name="IsActive" value="true" />
-            <button class="fb-button fb-button-primary sm:col-span-2" type="submit">Thêm khu</button>
+            <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <button class="fb-button fb-button-primary" type="submit">Thêm khu</button>
+            </div>
         </form>
     </section>
-    @foreach (var zone in Model)
+
+    <div class="space-y-4">
+        @foreach (var zone in Model)
+        {
+            var isEditingFailed = failedZoneId == zone.Id;
+            var codeVal = isEditingFailed && failedForm is not null ? failedForm.Code : zone.Code;
+            var nameVal = isEditingFailed && failedForm is not null ? failedForm.Name : zone.Name;
+            var descVal = isEditingFailed && failedForm is not null ? failedForm.Description : zone.Description;
+            var sortVal = isEditingFailed && failedForm is not null ? failedForm.SortOrder : zone.SortOrder;
+
+            <section class="fb-card p-5 @(isEditingFailed ? "ring-1 ring-red-300" : "")">
+                @if (isEditingFailed && !string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <p class="mb-3 rounded-ui border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">@errorMessage</p>
+                }
+                <form method="post" action="/admin/zones/save" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" value="@zone.Id" />
+                    <input type="hidden" name="IsActive" value="@(zone.IsActive ? "true" : "false")" />
+                    <div><label class="fb-label">Mã khu</label><input class="fb-input" name="Code" value="@codeVal" required maxlength="20" /></div>
+                    <div><label class="fb-label">Tên khu</label><input class="fb-input" name="Name" value="@nameVal" required maxlength="100" /></div>
+                    <div><label class="fb-label">Mô tả</label><input class="fb-input" name="Description" value="@descVal" maxlength="500" /></div>
+                    <div><label class="fb-label">Thứ tự</label><input class="fb-input" name="SortOrder" type="number" min="0" max="10000" value="@sortVal" /></div>
+                    <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <p class="text-sm text-muted">
+                            @zone.TotalFields sân · @zone.ActiveFields sân đang hoạt động · @(zone.IsActive ? "Đang nhận đặt" : "Ngừng nhận đặt mới")
+                        </p>
+                        <button class="fb-button fb-button-secondary" type="submit">Lưu thay đổi</button>
+                    </div>
+                </form>
+                <div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+                    <form method="post" action="/admin/zones/@zone.Id/active">
+                        @Html.AntiForgeryToken()
+                        <input name="enabled" type="hidden" value="@(zone.IsActive ? "false" : "true")" />
+                        <button class="fb-button fb-button-secondary" type="submit">@(zone.IsActive ? "Ngừng nhận đặt tại khu" : "Mở nhận đặt tại khu")</button>
+                    </form>
+                    <form method="post" action="/admin/zones/@zone.Id/delete" onsubmit="return confirm('Bạn có chắc chắn muốn xóa phân khu @zone.Name?');">
+                        @Html.AntiForgeryToken()
+                        <button class="fb-button fb-button-danger" type="submit" disabled="@(zone.TotalFields > 0)" title="@(zone.TotalFields > 0 ? "Hãy chuyển hết sân ra khỏi khu trước khi xóa" : "Xóa phân khu này")">Xóa phân khu</button>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+
+    @if (Model.Count == 0)
     {
-        <section class="fb-card p-4">
-            <form method="post" action="/admin/zones/save" class="grid gap-3 sm:grid-cols-4">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="Id" value="@zone.Id" />
-                <input type="hidden" name="IsActive" value="@(zone.IsActive ? "true" : "false")" />
-                <div><label class="fb-label">Mã khu</label><input class="fb-input" name="Code" value="@zone.Code" required maxlength="20" /></div>
-                <div><label class="fb-label">Tên khu</label><input class="fb-input" name="Name" value="@zone.Name" required maxlength="100" /></div>
-                <div><label class="fb-label">Mô tả</label><input class="fb-input" name="Description" value="@zone.Description" maxlength="500" /></div>
-                <div><label class="fb-label">Thứ tự</label><input class="fb-input" name="SortOrder" type="number" min="0" max="10000" value="@zone.SortOrder" /></div>
-                <p class="text-sm text-muted sm:col-span-3">
-                    @zone.TotalFields sân · @zone.ActiveFields sân đang hoạt động · @(zone.IsActive ? "Đang nhận đặt" : "Ngừng nhận đặt mới")
-                </p>
-                <button class="fb-button fb-button-secondary" type="submit">Lưu thay đổi</button>
-            </form>
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-                <form method="post" action="/admin/zones/@zone.Id/active">
-                    @Html.AntiForgeryToken()
-                    <input name="enabled" type="hidden" value="@(zone.IsActive ? "false" : "true")" />
-                    <button class="fb-button fb-button-secondary" type="submit">@(zone.IsActive ? "Ngừng nhận đặt tại khu" : "Mở nhận đặt tại khu")</button>
-                </form>
-                <form method="post" action="/admin/zones/@zone.Id/delete" onsubmit="return confirm('Bạn có chắc chắn muốn xóa phân khu @zone.Name?');">
-                    @Html.AntiForgeryToken()
-                    <button class="fb-button fb-button-danger" type="submit" disabled="@(zone.TotalFields > 0)" title="@(zone.TotalFields > 0 ? "Hãy chuyển hết sân ra khỏi khu trước khi xóa" : "Xóa phân khu này")">Xóa phân khu</button>
-                </form>
-            </div>
-        </section>
+        <p class="text-sm text-muted">Chưa có phân khu. Hãy tạo khu A/B rồi gán sân.</p>
     }
-    @if (Model.Count == 0) { <p class="text-sm text-muted">Chưa có phân khu. Hãy tạo khu A/B rồi gán sân.</p> }
 </div>

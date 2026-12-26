@@ -26,6 +26,8 @@ public sealed class FieldZoneServiceTests
             => Task.FromResult(Zones.Any(z => z.Id == id && z.IsActive));
         public Task<bool> CodeExistsAsync(string code, Guid? exceptId, CancellationToken ct)
             => Task.FromResult(Zones.Any(z => z.Code == code && z.Id != exceptId));
+        public Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct)
+            => Task.FromResult(Zones.Any(z => string.Equals(z.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase) && z.Id != exceptId));
         public Task<int> CountFieldsAsync(Guid id, CancellationToken ct)
             => Task.FromResult(FieldCounts.GetValueOrDefault(id));
         public Task AddAsync(FieldZone zone, CancellationToken ct)
@@ -104,5 +106,33 @@ public sealed class FieldZoneServiceTests
 
         Assert.False(result.Succeeded);
         Assert.Contains("Không tìm thấy phân khu.", result.Errors);
+    }
+
+    [Fact]
+    public async Task DuplicateZoneName_IsRejectedCaseInsensitively()
+    {
+        var store = new ZoneStore();
+        var service = new FieldZoneService(store, new FixedClock());
+        Assert.True((await service.SaveAsync(new FieldZoneEditorCommand(null, "A", "Khu A", null, 1, true))).Succeeded);
+
+        var result = await service.SaveAsync(new FieldZoneEditorCommand(null, "B", "  khu a  ", null, 2, true));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("Tên khu đã tồn tại.", result.Errors);
+        Assert.Single(store.Zones);
+    }
+
+    [Fact]
+    public async Task UpdateZone_KeepingOwnName_Succeeds()
+    {
+        var store = new ZoneStore();
+        var service = new FieldZoneService(store, new FixedClock());
+        Assert.True((await service.SaveAsync(new FieldZoneEditorCommand(null, "A", "Khu A", null, 1, true))).Succeeded);
+        var zone = Assert.Single(store.Zones);
+
+        var result = await service.SaveAsync(new FieldZoneEditorCommand(zone.Id, "A", "Khu A", "Đã cập nhật mô tả", 1, true));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Đã cập nhật mô tả", zone.Description);
     }
 }
