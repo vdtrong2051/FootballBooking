@@ -10,6 +10,7 @@ public sealed class FieldBlockConfiguration : IEntityTypeConfiguration<FieldBloc
     {
         builder.ToTable("FieldBlocks");
         builder.HasKey(block => block.Id);
+        builder.Property(block => block.Id).ValueGeneratedNever();
         builder.Property(block => block.BlockType).HasConversion<int>().IsRequired();
         builder.Property(block => block.Reason).HasMaxLength(500).IsRequired();
         builder.HasIndex(block => new { block.FieldId, block.BlockDate, block.StartMinute, block.EndMinute });

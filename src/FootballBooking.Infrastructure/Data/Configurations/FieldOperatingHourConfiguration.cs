@@ -10,6 +10,7 @@ public sealed class FieldOperatingHourConfiguration : IEntityTypeConfiguration<F
     {
         builder.ToTable("FieldOperatingHours");
         builder.HasKey(hour => hour.Id);
+        builder.Property(hour => hour.Id).ValueGeneratedNever();
         builder.HasIndex(hour => new { hour.FieldId, hour.DayOfWeek }).IsUnique();
 
         builder.ToTable(table =>

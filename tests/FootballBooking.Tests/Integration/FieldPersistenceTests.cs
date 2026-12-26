@@ -1,6 +1,7 @@
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Fields;
+using FootballBooking.Domain.Fields;
 using FootballBooking.Infrastructure;
 using FootballBooking.Infrastructure.Data;
 using FootballBooking.Infrastructure.Fields;
@@ -14,7 +15,7 @@ namespace FootballBooking.Tests.Integration;
 public sealed class FieldPersistenceTests
 {
     [Fact]
-    public async Task DevelopmentFieldSeeder_WhenRunTwice_CreatesThreeFieldsOnlyOnce()
+    public async Task DevelopmentFieldSeeder_WhenRunTwice_CreatesMultiZoneFieldsOnlyOnce()
     {
         await using var dbContext = await MySqlTestDatabase.CreateCleanContextAsync();
 
@@ -23,13 +24,18 @@ public sealed class FieldPersistenceTests
         await seeder.SeedAsync();
         await seeder.SeedAsync();
 
-        Assert.Equal(3, await dbContext.Fields.CountAsync());
-        Assert.Equal(21, await dbContext.FieldOperatingHours.CountAsync());
-        Assert.Equal(9, await dbContext.PricingRules.CountAsync());
+        Assert.Equal(3, await dbContext.FieldZones.CountAsync());
+        Assert.Equal(9, await dbContext.Fields.CountAsync());
+        Assert.Equal(63, await dbContext.FieldOperatingHours.CountAsync());
+        Assert.Equal(27, await dbContext.PricingRules.CountAsync());
+
+        var fieldsWithZones = await dbContext.Fields.Include(f => f.Zone).ToListAsync();
+        Assert.All(fieldsWithZones, field => Assert.NotNull(field.ZoneId));
+        Assert.Equal(3, fieldsWithZones.Select(f => f.ZoneId).Distinct().Count());
     }
 
     [Fact]
-    public async Task EfFieldStore_ListPublicFields_ReturnsSeededVietnameseFields()
+    public async Task EfFieldStore_ListPublicFields_ReturnsSeededVietnameseFieldsAcrossZones()
     {
         await using var dbContext = await MySqlTestDatabase.CreateCleanContextAsync();
         await new DevelopmentFieldSeeder(dbContext, new FixedClock()).SeedAsync();
@@ -38,8 +44,68 @@ public sealed class FieldPersistenceTests
 
         var fields = await store.ListPublicFieldsAsync(CancellationToken.None);
 
-        Assert.Equal(["Sân 5A", "Sân 5B", "Sân 7A"], fields.Select(field => field.Name).Order().ToArray());
+        Assert.Equal(9, fields.Count);
+        Assert.Contains(fields, field => field.Name == "Sân 5A");
+        Assert.Contains(fields, field => field.Name == "Sân 5B");
+        Assert.Contains(fields, field => field.Name == "Sân 7A");
         Assert.All(fields, field => Assert.NotNull(field.PriceFrom));
+        Assert.All(fields, field => Assert.False(string.IsNullOrWhiteSpace(field.ZoneName)));
+        Assert.True(fields.Select(field => field.ZoneName).Distinct().Count() >= 3);
+    }
+
+    [Fact]
+    public async Task FieldService_UpdateFieldAsync_WhenUpdatingExistingFieldInMySql_PersistsDetailsZoneAndChildren()
+    {
+        await using var setupContext = await MySqlTestDatabase.CreateCleanContextAsync();
+        await new DevelopmentFieldSeeder(setupContext, new FixedClock()).SeedAsync();
+
+        var targetField = await setupContext.Fields.SingleAsync(f => f.Code == "F5A");
+        var targetZone = await setupContext.FieldZones.SingleAsync(z => z.Code == "KHU-C");
+
+        await using (var updateContext = new ApplicationDbContext(MySqlTestDatabase.Options()))
+        {
+            var service = new FieldService(
+                new EfFieldStore(updateContext),
+                new FixedClock(),
+                new EfFieldZoneStore(updateContext));
+
+            var command = new FieldEditorCommand(
+                "F5A",
+                "Sân 5A Nâng Cấp",
+                "san-5a",
+                "Sân 5 người",
+                12,
+                "Đã thay cỏ nhân tạo mới.",
+                "12 đường D5, Phường 25, Quận Bình Thạnh",
+                ["Cỏ nhân tạo", "Mái che", "Đèn LED"],
+                60,
+                30,
+                FieldStatus.Active,
+                [new FieldImageCommand("/images/fields/san-5a.svg", "Ảnh Sân 5A mới", 1, true)],
+                Enumerable.Range(0, 7).Select(day => new FieldOperatingHourCommand(day, false, 300, 1380)).ToArray(),
+                [new PricingRuleCommand("Giá chuẩn mới", PricingRuleType.Weekday, null, null, new DateOnly(2026, 1, 1), null, 300, 1380, 280000, 10, true)],
+                targetZone.Id);
+
+            var result = await service.UpdateFieldAsync(targetField.Id, command, CancellationToken.None);
+
+            Assert.True(result.Succeeded, string.Join("; ", result.Errors));
+        }
+
+        await using var verifyContext = new ApplicationDbContext(MySqlTestDatabase.Options());
+        var reloaded = await verifyContext.Fields
+            .Include(f => f.Images)
+            .Include(f => f.OperatingHours)
+            .Include(f => f.PricingRules)
+            .SingleAsync(f => f.Id == targetField.Id);
+
+        Assert.Equal("Sân 5A Nâng Cấp", reloaded.Name);
+        Assert.Equal(targetZone.Id, reloaded.ZoneId);
+        Assert.Single(reloaded.Images);
+        Assert.Equal("Ảnh Sân 5A mới", reloaded.Images.Single().AltText);
+        Assert.Equal(7, reloaded.OperatingHours.Count);
+        Assert.All(reloaded.OperatingHours, hour => Assert.Equal(300, hour.OpenMinute));
+        Assert.Single(reloaded.PricingRules);
+        Assert.Equal(280000, reloaded.PricingRules.Single().PricePerHour);
     }
 
     [Fact]

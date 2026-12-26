@@ -10,6 +10,7 @@ public sealed class FieldConfiguration : IEntityTypeConfiguration<Field>
     {
         builder.ToTable("Fields");
         builder.HasKey(field => field.Id);
+        builder.Property(field => field.Id).ValueGeneratedNever();
 
         builder.Property(field => field.Code).HasMaxLength(30).IsRequired();
         builder.Property(field => field.Name).HasMaxLength(120).IsRequired();
