@@ -31,7 +31,7 @@
 <section class="fb-container fb4-section grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,.42fr)]">
     <div class="min-w-0 space-y-7">
         <section class="fb4-surface" aria-labelledby="gio-hoat-dong"><div class="border-b border-line px-6 py-5"><h2 class="text-lg font-bold text-ink" id="gio-hoat-dong">Giờ hoạt động</h2><p class="mt-1 text-sm text-muted">Lịch mở cửa theo từng ngày trong tuần</p></div>
-            <div class="grid px-6 sm:grid-cols-2 sm:gap-x-7">@foreach (var hour in Model.Field.OperatingHours.OrderBy(hour => hour.DayOfWeek)) { <div class="fb4-data-row"><span class="font-medium text-ink">@Day(hour.DayOfWeek)</span><span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{VietnameseDisplay.Minute(hour.OpenMinute)} – {VietnameseDisplay.Minute(hour.CloseMinute)}")</span></div> }</div>
+            <div class="grid px-6 sm:grid-cols-2 sm:gap-x-7">@foreach (var hour in Model.Field.OperatingHours.OrderBy(hour => (hour.DayOfWeek + 6) % 7)) { <div class="fb4-data-row"><span class="font-medium text-ink">@Day(hour.DayOfWeek)</span><span class="text-muted">@(hour.IsClosed ? "Đóng cửa" : $"{VietnameseDisplay.Minute(hour.OpenMinute)} – {VietnameseDisplay.Minute(hour.CloseMinute)}")</span></div> }</div>
         </section>
         <section class="fb4-surface" id="bang-gia" aria-labelledby="bang-gia-title"><div class="border-b border-line px-6 py-5"><h2 class="text-lg font-bold text-ink" id="bang-gia-title">Bảng giá tham khảo</h2><p class="mt-1 text-sm text-muted">Giá cuối cùng được xác nhận khi chọn khung giờ</p></div>
             @if (activeRules.Count == 0) { <p class="p-6 text-sm text-muted">Sân chưa có bảng giá đang áp dụng.</p> }

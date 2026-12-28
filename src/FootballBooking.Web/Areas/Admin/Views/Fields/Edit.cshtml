@@ -97,7 +97,7 @@
         <h3 class="font-semibold text-ink">Giờ hoạt động</h3>
         <p class="mt-1 text-xs text-muted">Nhập theo định dạng 24 giờ <code>HH:mm</code> (từ <code>00:00</code> đến <code>24:00</code>).</p>
         <div class="mt-4 grid gap-3">
-            @for (var i = 0; i < Model.OperatingHours.Count; i++)
+            @foreach (var i in Enumerable.Range(0, Model.OperatingHours.Count).OrderBy(index => (Model.OperatingHours[index].DayOfWeek + 6) % 7))
             {
                 <div class="grid gap-3 rounded-ui border border-line p-3 md:grid-cols-[1fr_120px_160px_160px] md:items-start">
                     <input name="OperatingHours[@i].DayOfWeek" type="hidden" value="@Model.OperatingHours[i].DayOfWeek" />
