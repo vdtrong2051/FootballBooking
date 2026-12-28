@@ -137,6 +137,11 @@ public sealed class PromotionsController(IBookingService bookingService, ISystem
             ModelState.AddModelError(nameof(model.EndsAtText), "Thời gian kết thúc chưa hợp lệ.");
         }
 
+        if (model.DiscountType == FootballBooking.Domain.Bookings.PromoDiscountType.Percentage && model.DiscountValueInput > 100m)
+        {
+            ModelState.AddModelError(nameof(model.DiscountValueInput), "Phần trăm giảm giá phải từ 0,01% đến 100%.");
+        }
+
         if (startsAt is null || endsAt is null)
         {
             return null;

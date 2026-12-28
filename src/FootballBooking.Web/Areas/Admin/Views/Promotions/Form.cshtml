@@ -36,9 +36,9 @@
                 </select>
             </div>
             <div>
-                <label class="fb-label" asp-for="DiscountValueInput"></label>
-                <input class="fb-input" asp-for="DiscountValueInput" type="number" min="0.01" step="0.01" />
-                <p class="mt-1 text-xs text-muted">Nếu chọn phần trăm, nhập 15 cho 15%. Nếu chọn số tiền, nhập số tiền VND.</p>
+                <label class="fb-label" asp-for="DiscountValueInput" id="promo-value-label">@(Model.DiscountType == PromoDiscountType.Percentage ? "Giá trị giảm (%)" : "Giá trị giảm (₫)")</label>
+                <input class="fb-input" asp-for="DiscountValueInput" type="number" min="0.01" max="@(Model.DiscountType == PromoDiscountType.Percentage ? "100" : "1000000000")" step="@(Model.DiscountType == PromoDiscountType.Percentage ? "0.01" : "1000")" />
+                <p class="mt-1 text-xs text-muted" id="promo-value-hint">@(Model.DiscountType == PromoDiscountType.Percentage ? "Nhập từ 0,01 đến 100 (ví dụ 15 cho 15%)." : "Nhập số tiền giảm bằng VND (ví dụ 50000 cho 50.000 ₫).")</p>
                 <span class="text-xs text-red-700" asp-validation-for="DiscountValueInput"></span>
             </div>
             <div>
@@ -82,3 +82,26 @@
         </div>
     </form>
 </section>
+@section Scripts {
+    <script>
+      (() => {
+        const type = document.getElementById("DiscountType");
+        const value = document.getElementById("DiscountValueInput");
+        const label = document.getElementById("promo-value-label");
+        const hint = document.getElementById("promo-value-hint");
+        if (!type || !value || !label || !hint) return;
+        const sync = () => {
+          const isPercent = type.value === "Percentage";
+          label.textContent = isPercent ? "Giá trị giảm (%)" : "Giá trị giảm (₫)";
+          hint.textContent = isPercent
+            ? "Nhập từ 0,01 đến 100 (ví dụ 15 cho 15%)."
+            : "Nhập số tiền giảm bằng VND (ví dụ 50000 cho 50.000 ₫).";
+          value.max = isPercent ? "100" : "1000000000";
+          value.step = isPercent ? "0.01" : "1000";
+        };
+        type.addEventListener("change", sync);
+        sync();
+      })();
+    </script>
+    <partial name="_ValidationScriptsPartial" />
+}

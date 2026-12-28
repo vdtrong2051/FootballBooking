@@ -30,7 +30,6 @@
 }
 
 <div class="space-y-5">
-    <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -80,14 +79,25 @@
         }
         @if (booking.Status is BookingStatus.CheckedIn or BookingStatus.InProgress)
         {
-            <form class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" method="post" action="/admin/bookings/@booking.Id/extend">
-                @Html.AntiForgeryToken()
-                <div><label class="fb-label" for="newEndMinute">Gia hạn đến (phút từ 00:00)</label>
-                    <input class="fb-input" id="newEndMinute" name="newEndMinute" type="number" min="@booking.EndMinute" max="1440" step="30" value="@(Math.Min(1440, booking.EndMinute + 30))" required />
-                    <p class="mt-1 text-xs text-muted">Ví dụ 19:30 = 1170. Server kiểm tra ca kế tiếp và giá trước khi gia hạn.</p>
-                </div>
-                <button class="fb-button fb-button-secondary" type="submit">Xác nhận gia hạn và cộng phí</button>
-            </form>
+            var nextEndOptions = new List<int>();
+            for (var m = booking.EndMinute + 30; m <= 1440; m += 30) { nextEndOptions.Add(m); }
+            if (nextEndOptions.Count > 0)
+            {
+                <form class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" method="post" action="/admin/bookings/@booking.Id/extend">
+                    @Html.AntiForgeryToken()
+                    <div>
+                        <label class="fb-label" for="newEndMinute">Gia hạn đến giờ (HH:mm)</label>
+                        <select class="fb-input" id="newEndMinute" name="newEndMinute" required>
+                            @foreach (var endOption in nextEndOptions)
+                            {
+                                <option value="@endOption">@VietnameseDisplay.Minute(endOption)</option>
+                            }
+                        </select>
+                        <p class="mt-1 text-xs text-muted">Máy chủ kiểm tra ca kế tiếp và tính phí trước khi gia hạn.</p>
+                    </div>
+                    <button class="fb-button fb-button-secondary" type="submit">Xác nhận gia hạn và cộng phí</button>
+                </form>
+            }
         }
     </section>
 
@@ -120,7 +130,7 @@
                 })
                 {
                     var isDone = currentStep >= 0 && step.Index < currentStep;
-                    var isCurrent = (step.Index == currentStep) || (step.Index == 4 && booking.Status == BookingStatus.InProgress);
+                    var isCurrent = step.Index == currentStep;
                     <div class="rounded-ui border p-3 @(isCurrent ? "border-brand-700 bg-brand-50" : isDone ? "border-green-200 bg-green-50" : "border-line bg-white")">
                         <p class="text-sm font-semibold @(isCurrent ? "text-brand-900" : isDone ? "text-green-800" : "text-muted")">@step.Label</p>
                         <p class="mt-1 text-xs text-muted">@step.Hint</p>
@@ -286,11 +296,11 @@
                 <div class="mt-4 grid gap-2">
                     @if (canNoShow)
                     {
-                        <form method="post" action="/admin/bookings/@booking.Id/no-show">@Html.AntiForgeryToken()<button class="fb-button fb-button-danger w-full justify-center" type="submit">Khách không đến</button></form>
+                        <form method="post" action="/admin/bookings/@booking.Id/no-show" data-confirm-trigger="Xác nhận khách không đến?">@Html.AntiForgeryToken()<button class="fb-button fb-button-danger w-full justify-center" type="submit">Khách không đến</button></form>
                     }
                     @if (canCancel)
                     {
-                        <form class="grid gap-3" method="post" action="/admin/bookings/@booking.Id/cancel">
+                    <form class="grid gap-3" method="post" action="/admin/bookings/@booking.Id/cancel" data-confirm-trigger="Xác nhận hủy lượt đặt sân này?">
                             @Html.AntiForgeryToken()
                             <label class="fb-label" asp-for="CancellationForm.Reason"></label>
                             <textarea class="fb-input" asp-for="CancellationForm.Reason" name="Reason" rows="3" placeholder="Nhập lý do hủy để lưu lịch sử"></textarea>

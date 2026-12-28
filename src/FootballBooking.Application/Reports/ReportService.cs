@@ -40,14 +40,16 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var activeMonthBookings = monthBookings.Where(IsOperationalHistory).ToArray();
         var completedAndActiveToday = todayBookings.Where(IsOperationalHistory).ToArray();
 
-        var todayRevenue = completedAndActiveToday.Sum(NetPaid);
-        var monthRevenue = activeMonthBookings.Sum(NetPaid);
+        // Cash received remains revenue even when a booking is later cancelled or marked no-show.
+        var todayRevenue = todayBookings.Sum(NetPaid);
+        var monthRevenue = monthBookings.Sum(NetPaid);
         var outstandingAmount = activeMonthBookings.Sum(RemainingAmount);
         var cancelledCount = monthBookings.Count(booking => booking.Status == BookingStatus.Cancelled);
         var noShowCount = monthBookings.Count(booking => booking.Status == BookingStatus.NoShow);
         var totalCount = Math.Max(1, monthBookings.Count);
         var utilization = CalculateUtilization(activeMonthBookings, fields, range);
         var averageUtilization = utilization.Count == 0 ? 0 : utilization.Average(item => item.UtilizationPercent);
+        var cancelNoShowPercent = Math.Round((cancelledCount + noShowCount) * 100m / totalCount, 1);
 
         var (periodRevenueLabel, periodRevenueNote) = ResolvePeriodRevenueHeader(range, isMonthDashboard);
 
@@ -57,9 +59,21 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             new SummaryMetricDto(periodRevenueLabel, VietnameseDisplay.Money(monthRevenue), periodRevenueNote, "info", "chart-bar"),
             new SummaryMetricDto("Lượt đặt hôm nay", todayBookings.Length.ToString(CultureInfo.InvariantCulture), $"{todayBookings.Count(booking => booking.Status == BookingStatus.PendingPayment)} lượt chờ thanh toán", "active", "calendar"),
             new SummaryMetricDto("Tiền còn thu", VietnameseDisplay.Money(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning", "credit-card"),
-            new SummaryMetricDto("Tỷ lệ lấp đầy", $"{averageUtilization:0.#}%", "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
-            new SummaryMetricDto("Hủy và không đến", $"{(cancelledCount + noShowCount) * 100m / totalCount:0.#}%", $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
+            new SummaryMetricDto("Tỷ lệ lấp đầy", VietnameseDisplay.Percentage((long)Math.Round(averageUtilization * 100m)), "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
+            new SummaryMetricDto("Hủy và không đến", VietnameseDisplay.Percentage((long)Math.Round(cancelNoShowPercent * 100m)), $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
         };
+
+        var currentMinute = GetBusinessCurrentMinute();
+        var upcomingWindow = isMonthDashboard
+            ? await store.ListBookingsAsync(today, today.AddDays(8), cancellationToken)
+            : monthBookings;
+        var upcomingBookings = upcomingWindow
+            .Where(booking => booking.Status is BookingStatus.PendingPayment or BookingStatus.Confirmed or BookingStatus.CheckedIn or BookingStatus.InProgress)
+            .Where(booking => booking.BookingDate > today || (booking.BookingDate == today && booking.StartMinute >= currentMinute))
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .Take(6)
+            .ToArray();
 
         return new OwnerDashboardDto(
             range,
@@ -67,12 +81,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             BuildDailyPoints(monthBookings, range),
             utilization,
             BuildPeakHours(activeMonthBookings),
-            activeMonthBookings
-                .Where(booking => booking.BookingDate >= today)
-                .OrderBy(booking => booking.BookingDate)
-                .ThenBy(booking => booking.StartMinute)
-                .Take(6)
-                .ToArray(),
+            upcomingBookings,
             activeMonthBookings
                 .Where(booking => RemainingAmount(booking) > 0)
                 .OrderByDescending(RemainingAmount)
@@ -172,16 +181,23 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
     {
         var range = NormalizeRange(fromDate, toDate);
         var bookings = await store.ListBookingsAsync(range.FromDate, range.EndExclusive, cancellationToken);
-        var activeBookings = bookings.Where(IsOperationalHistory).ToArray();
-        var cancelledWithFee = bookings.Where(booking => booking.Status == BookingStatus.Cancelled && booking.CancellationFeeAmount > 0).ToArray();
+        var activeBookings = bookings.Where(booking => IsOperationalHistory(booking)
+            || booking.Status == BookingStatus.NoShow
+            || (booking.Status == BookingStatus.Expired && NetPaid(booking) > 0)).ToArray();
+        var cancelled = bookings.Where(booking => booking.Status == BookingStatus.Cancelled).ToArray();
 
         var courtTotal = activeBookings.Sum(booking => booking.CourtAmount);
         var serviceTotal = activeBookings.Sum(booking => booking.ServiceAmount);
         var discountTotal = activeBookings.Sum(booking => booking.DiscountAmount);
-        var cancellationFeeTotal = activeBookings.Sum(booking => booking.CancellationFeeAmount) + cancelledWithFee.Sum(booking => booking.CancellationFeeAmount);
-        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount);
-        var netPaidTotal = activeBookings.Sum(NetPaid) + cancelledWithFee.Sum(NetPaid);
-        var uncollectedTotal = Math.Max(0, courtTotal + serviceTotal - discountTotal + cancellationFeeTotal - refundedTotal - netPaidTotal);
+        var cancellationFeeTotal = activeBookings.Sum(booking => booking.CancellationFeeAmount) + cancelled.Sum(booking => booking.CancellationFeeAmount);
+        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount) + cancelled.Sum(booking => booking.RefundedAmount);
+        var cancelledReceiptAdjustment = cancelled.Sum(booking => booking.PaidAmount - booking.CancellationFeeAmount);
+        var netPaidTotal = bookings.Sum(NetPaid);
+        // Cancelled bookings contribute their actual receipts and refunds, without counting
+        // their original court and service obligations as outstanding revenue.
+        var bridgeBalance = courtTotal + serviceTotal - discountTotal + cancellationFeeTotal
+            + cancelledReceiptAdjustment - refundedTotal;
+        var uncollectedTotal = bridgeBalance - netPaidTotal;
 
         var rawDeltas = new (string Label, long Delta, string Tone)[]
         {
@@ -189,8 +205,9 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             ("Dịch vụ", serviceTotal, "info"),
             ("Khuyến mãi", -discountTotal, "warning"),
             ("Phí hủy", cancellationFeeTotal, "active"),
+            ("Điều chỉnh khoản thu khi hủy", cancelledReceiptAdjustment, "info"),
             ("Hoàn trả", -refundedTotal, "danger"),
-            ("Còn phải thu", -uncollectedTotal, "warning")
+            (uncollectedTotal >= 0 ? "Còn phải thu" : "Chênh lệch thu phí hủy", -uncollectedTotal, uncollectedTotal >= 0 ? "warning" : "info")
         };
 
         var steps = new List<WaterfallStepDto>();
@@ -318,9 +335,12 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
     private static IReadOnlyList<DailyReportPointDto> BuildDailyPoints(IEnumerable<ReportBookingRecordDto> bookings, ReportDateRange range)
     {
         var byDate = bookings
-            .Where(IsOperationalHistory)
             .GroupBy(booking => booking.BookingDate)
-            .ToDictionary(group => group.Key, group => new { Revenue = group.Sum(NetPaid), Count = group.Count() });
+            .ToDictionary(group => group.Key, group => new
+            {
+                Revenue = group.Sum(NetPaid),
+                Count = group.Count(IsOperationalHistory)
+            });
         var points = new List<DailyReportPointDto>();
         for (var date = range.FromDate; date <= range.ToDate; date = date.AddDays(1))
         {

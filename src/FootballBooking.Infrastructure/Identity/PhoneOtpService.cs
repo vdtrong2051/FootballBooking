@@ -14,32 +14,67 @@ public sealed class PhoneOtpService(
     private const string ChallengeKey = "Challenge";
     private const int MaxAttempts = 5;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
+
+    public bool IsSmsConfigured => sms.IsConfigured;
+    public bool IsDemoAlertMode => sms.IsDemoAlertMode;
+
+    public async Task<int> GetCooldownSecondsRemainingAsync(ApplicationUser user)
+    {
+        var info = await users.GetAuthenticationTokenAsync(user, Provider, ChallengeKey);
+        if (!TryParse(info, out _, out var sentAt, out _)) return 0;
+        var elapsed = clock.UtcNow - sentAt;
+        return elapsed < Cooldown ? (int)Math.Ceiling((Cooldown - elapsed).TotalSeconds) : 0;
+    }
 
     public async Task<(bool Success, string Error)> SendAsync(ApplicationUser user, CancellationToken cancellationToken = default)
     {
-        if (user.AccountStatus != AccountStatus.Inactive || user.PhoneNumberConfirmed || string.IsNullOrWhiteSpace(user.PhoneNumber))
-            return (false, "Tài khoản không thuộc trạng thái chờ xác thực.");
-        if (!sms.IsConfigured)
-            return (false, "Chưa cấu hình dịch vụ SMS. Vui lòng liên hệ quản trị viên.");
+        var result = await SendWithResultAsync(user, cancellationToken);
+        return (result.Succeeded, result.Succeeded ? string.Empty : result.Message);
+    }
 
-        var info = await users.GetAuthenticationTokenAsync(user, Provider, ChallengeKey);
-        if (TryParse(info, out _, out var sentAt, out _) && clock.UtcNow - sentAt < Cooldown)
-            return (false, "Vui lòng chờ 60 giây trước khi gửi lại OTP.");
+    public async Task<OtpSendResult> SendWithResultAsync(ApplicationUser user, CancellationToken cancellationToken = default)
+    {
+        if (user.AccountStatus != AccountStatus.Inactive || user.PhoneNumberConfirmed || string.IsNullOrWhiteSpace(user.PhoneNumber))
+            return new OtpSendResult(false, false, "Tài khoản không thuộc trạng thái chờ xác thực.");
+        if (!sms.IsConfigured)
+            return new OtpSendResult(false, false, "Chưa cấu hình dịch vụ SMS. Vui lòng liên hệ quản trị viên.");
+
+        var remaining = await GetCooldownSecondsRemainingAsync(user);
+        if (remaining > 0)
+            return new OtpSendResult(false, false, $"Vui lòng chờ {remaining} giây trước khi gửi lại OTP.", remaining);
 
         var code = await users.GenerateChangePhoneNumberTokenAsync(user, user.PhoneNumber);
+        var now = clock.UtcNow;
+        var expires = now.Add(Lifetime);
+        var previous = await users.GetAuthenticationTokenAsync(user, Provider, ChallengeKey);
+
+        // Persist challenge BEFORE sending SMS so a DB failure never leaves a valid unverifiable code.
+        var saved = await users.SetAuthenticationTokenAsync(user, Provider, ChallengeKey,
+            $"{expires.ToUnixTimeSeconds()}|{now.ToUnixTimeSeconds()}|0");
+        if (!saved.Succeeded)
+            return new OtpSendResult(false, false, "Không thể lưu trạng thái OTP. Vui lòng thử lại.");
+
         try
         {
-            await sms.SendAsync(user.PhoneNumber, $"FootballBooking: ma xac thuc {code}. Hieu luc 5 phut. Khong chia se ma nay.", cancellationToken);
+            await sms.SendAsync(
+                user.PhoneNumber,
+                $"FootballBooking: ma xac thuc {code}. Hieu luc 5 phut. Khong chia se ma nay.",
+                cancellationToken);
         }
         catch
         {
-            return (false, "Không gửi được SMS. Vui lòng thử lại hoặc liên hệ quản trị viên.");
+            if (string.IsNullOrEmpty(previous))
+                await users.RemoveAuthenticationTokenAsync(user, Provider, ChallengeKey);
+            else
+                await users.SetAuthenticationTokenAsync(user, Provider, ChallengeKey, previous);
+            return new OtpSendResult(false, false, "Không gửi được SMS. Vui lòng thử lại hoặc liên hệ quản trị viên.");
         }
-        var expires = clock.UtcNow.Add(Lifetime);
-        var result = await users.SetAuthenticationTokenAsync(user, Provider, ChallengeKey,
-            $"{expires.ToUnixTimeSeconds()}|{clock.UtcNow.ToUnixTimeSeconds()}|0");
-        return result.Succeeded ? (true, string.Empty) : (false, "Không thể lưu trạng thái OTP.");
+
+        var message = sms.IsDemoAlertMode
+            ? "Đã tạo mã OTP chế độ Demo. Vui lòng xem hộp thoại thông báo trên màn hình."
+            : "Đã gửi mã xác thực OTP tới số điện thoại đã đăng ký.";
+        return new OtpSendResult(true, true, message, (int)Cooldown.TotalSeconds, sms.IsDemoAlertMode ? code : null);
     }
 
     public async Task<(bool Success, string Error)> VerifyAsync(ApplicationUser user, string? code)

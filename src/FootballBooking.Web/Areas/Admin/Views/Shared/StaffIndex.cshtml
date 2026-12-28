@@ -13,7 +13,7 @@
     <section class="fb-card p-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-                <h1 class="text-xl font-semibold text-ink">Nhân viên, Phân quyền &amp; Bảng lương</h1>
+    <h1 class="text-xl font-semibold text-ink">Nhân viên, Phân quyền &amp; Bảng lương</h1>
                 <p class="mt-1 text-sm text-muted">Quản lý quyền thao tác chi tiết và tự động tính lương tháng (Lương cơ bản + Giờ công + Hoa hồng doanh thu xử lý).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -89,20 +89,20 @@
                                 <td data-label="Giờ công" class="py-3 pr-3 text-right text-muted">
                                     <div>
                                         <p class="fb4c-money font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.HourlyPay)</p>
-                                        <p class="whitespace-nowrap text-xs">@staff.Salary.StandardHours giờ × @VietnameseDisplay.Money(staff.Salary.HourlyRate)</p>
+                                        <p class="whitespace-nowrap text-xs">@VietnameseDisplay.Decimal(staff.Salary.StandardHours, 1) giờ × @VietnameseDisplay.Money(staff.Salary.HourlyRate)</p>
                                     </div>
                                 </td>
                                 <td data-label="Hoa hồng" class="py-3 pr-3 text-right text-muted">
                                     <div>
                                         <p class="fb4c-money font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.CommissionPay)</p>
-                                        <p class="whitespace-nowrap text-xs">@staff.Salary.CommissionPercent% · @staff.HandledBookingsCount ca</p>
+                                        <p class="whitespace-nowrap text-xs">@VietnameseDisplay.Decimal(staff.Salary.CommissionPercent, 2)% · @staff.HandledBookingsCount ca</p>
                                     </div>
                                 </td>
                                 <td data-label="Thực lĩnh" class="fb4c-money py-3 pr-3 text-right font-semibold text-brand-900">@VietnameseDisplay.Money(staff.Salary.TotalSalary)</td>
                                 <td data-label="Thao tác" class="fb4c-actions-cell py-3">
                                     <div class="flex justify-end gap-1.5">
                                         <a class="fb-button fb-button-secondary min-h-9 px-2.5 py-1.5 text-xs" href="/admin/staff/@staff.Id/edit" title="Sửa lương &amp; quyền">Sửa quyền</a>
-                                        <form method="post" action="/admin/staff/@staff.Id/toggle">
+                                        <form method="post" action="/admin/staff/@staff.Id/toggle" data-confirm-trigger="Thay đổi trạng thái tài khoản nhân viên này?">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="isActive" value="@(!isActive)" />
                                             <button class="fb-button @(isActive ? "fb-button-danger" : "fb-button-secondary") min-h-9 px-2.5 py-1.5 text-xs" type="submit">

@@ -17,12 +17,12 @@
 
 <div class="fb4c-schedule space-y-6">
     <section class="fb4c-schedule-card fb-card p-4">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div class="fb4c-schedule-heading">
             <div>
                 <h1 class="text-xl font-semibold text-ink">Lịch điều phối sân bóng</h1>
                 <p class="mt-1 text-sm text-muted">Theo dõi ca sân theo thời gian thực, lọc theo trạng thái và bấm trực tiếp vào khung giờ trống trên lịch để tạo booking nhanh tại quầy.</p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="fb-actions">
                 <a class="fb-button fb-button-primary" href="/admin/bookings/create?fieldId=@Model.FieldId&amp;date=@Model.InitialDateText">
                     <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel("plus")' />
                     <span>Tạo booking nhanh</span>
@@ -30,7 +30,7 @@
             </div>
         </div>
 
-        <form class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1fr)_minmax(180px,1fr)_minmax(160px,200px)_auto]" method="get">
+        <form class="fb4c-filter-grid mt-4 border-t border-line pt-4" method="get">
             <div>
                 <label class="fb-label" for="fieldId">Sân bóng</label>
                 <select class="fb-input" id="fieldId" name="fieldId">
@@ -58,15 +58,15 @@
                        autocomplete="off" placeholder="dd/MM/yyyy" hidden
                        value="@VietnameseDisplay.Date(DateOnly.ParseExact(Model.InitialDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
             </div>
-            <div class="flex items-end gap-2">
+            <div class="fb-actions fb4c-filter-actions">
                 <button class="fb-button fb-button-secondary justify-center" type="submit">Lọc lịch</button>
                 <a class="fb-button fb-button-secondary justify-center" href="/admin/schedule">Đặt lại</a>
             </div>
         </form>
     </section>
 
-    <div class="fb4c-schedule-layout grid gap-5 min-[1120px]:grid-cols-[minmax(0,1fr)_minmax(290px,350px)]">
-        <section class="fb4c-calendar-card order-2 fb-card p-4 min-[1120px]:order-1">
+    <div class="fb4c-schedule-layout">
+        <section class="fb4c-calendar-card fb-card p-4">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="fb4c-schedule-legend flex flex-wrap items-center gap-2">
                     @foreach (var status in statuses)
@@ -91,7 +91,7 @@
             </div>
         </section>
 
-        <aside class="fb4c-ops-panel order-1 space-y-5 min-[1120px]:order-2">
+        <aside class="fb4c-ops-panel">
             <section class="fb-card p-4">
                 <h2 class="font-semibold text-ink">Cần xử lý</h2>
                 <p class="mt-1 text-sm text-muted">Các booking cần chú ý để nhân viên không phải rời khỏi lịch sân khi bắt đầu ca làm việc.</p>
@@ -117,6 +117,10 @@
                             </a>
                         }
                     </div>
+                    @if (ViewData["TotalActionableWorkItems"] is int totalWork && totalWork > Model.WorkItems.Count)
+                    {
+                        <p class="mt-3 text-xs text-muted">Hiển thị @Model.WorkItems.Count/@totalWork mục cần xử lý ưu tiên. <a class="font-semibold text-brand-800 underline" href="/admin/bookings">Xem toàn bộ danh sách</a></p>
+                    }
                 }
             </section>
 

@@ -30,11 +30,11 @@
     <form class="fb4c-filter-panel fb-card grid gap-4 p-4 sm:grid-cols-[1fr_1fr_auto]" method="get" action="/admin/reports">
         <div>
             <label class="fb-label" for="from">Từ ngày</label>
-            <input class="fb-input" id="from" name="from" type="date" value="@fromIso" />
+            <input class="fb-input" id="from" name="from" type="date" value="@fromIso" data-local-date />
         </div>
         <div>
             <label class="fb-label" for="to">Đến ngày</label>
-            <input class="fb-input" id="to" name="to" type="date" value="@toIso" />
+            <input class="fb-input" id="to" name="to" type="date" value="@toIso" data-local-date />
         </div>
         <div class="flex items-end">
             <button class="fb-button fb-button-secondary w-full justify-center" type="submit">Lọc báo cáo</button>
@@ -148,7 +148,7 @@
                                 <td class="font-medium">@item.FieldName</td>
                                 <td>@FormatHours(item.UsedMinutes)</td>
                                 <td>@FormatHours(item.AvailableMinutes)</td>
-                                <td class="font-semibold text-ink">@item.UtilizationPercent.ToString("0.#")%</td>
+                                <td class="font-semibold text-ink">@VietnameseDisplay.Percentage((long)Math.Round(item.UtilizationPercent * 100m))</td>
                             </tr>
                         }
                     </tbody>
@@ -171,5 +171,5 @@
 }
 
 @functions {
-    private static string FormatHours(int minutes) => $"{minutes / 60m:0.#} giờ";
+    private static string FormatHours(int minutes) => VietnameseDisplay.Hours(minutes);
 }

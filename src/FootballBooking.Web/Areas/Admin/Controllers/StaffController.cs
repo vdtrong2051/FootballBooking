@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text;
+using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Staff;
 using FootballBooking.Domain.Users;
 using FootballBooking.Infrastructure.Identity;
@@ -19,7 +21,8 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Authorize(Policy = "OwnerOnly")]
 public sealed class StaffController(
     UserManager<ApplicationUser> userManager,
-    IStaffActivityService staffActivity) : Controller
+    IStaffActivityService staffActivity,
+    ISystemClock? clock = null) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(string? month = null, CancellationToken cancellationToken = default)
@@ -334,7 +337,7 @@ public sealed class StaffController(
         }
     }
 
-    private static DateOnly ParseMonth(string? month)
+    private DateOnly ParseMonth(string? month)
     {
         if (!string.IsNullOrWhiteSpace(month)
             && DateOnly.TryParseExact($"{month}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
@@ -342,8 +345,8 @@ public sealed class StaffController(
             return parsed;
         }
 
-        var now = DateTime.UtcNow;
-        return new DateOnly(now.Year, now.Month, 1);
+        var today = VietnameseDisplay.BusinessDate(clock?.UtcNow ?? DateTimeOffset.UtcNow);
+        return new DateOnly(today.Year, today.Month, 1);
     }
 
     private static string EscapeCsv(string value)

@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Truy cập thử nghiệm OTP";
+}
+<section class="mx-auto max-w-md px-4 py-10">
+    <h1 class="mb-4 text-2xl font-semibold">Truy cập thử nghiệm OTP</h1>
+    <p class="mb-4">Nhập khóa được cấp cho phiên thử nghiệm trên môi trường riêng.</p>
+    <form method="post" asp-controller="DemoAccess" asp-action="Index">
+        <div asp-validation-summary="ModelOnly" class="text-red-700"></div>
+        <label for="accessKey" class="mb-2 block">Khóa truy cập</label>
+        <input id="accessKey" name="accessKey" type="password" autocomplete="off" required class="mb-4 w-full" />
+        <button type="submit" class="fb-button fb-button-primary">Mở phiên thử nghiệm</button>
+    </form>
+</section>

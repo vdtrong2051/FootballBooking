@@ -19,6 +19,7 @@ public sealed class BookingManageController(
     GuestBookingOtpService otp, IDataProtectionProvider provider) : Controller
 {
     private const string GuestCookie = "fb_gd5d_guest";
+    private const string DemoFlowGuest = "guest-otp";
     private IDataProtector Protector => provider.CreateProtector("FootballBooking.GD5D.GuestCookie.v1");
     private IDataProtector PreviewProtector => provider.CreateProtector("FootballBooking.GD5D.ReschedulePreview.v1");
 
@@ -47,15 +48,59 @@ public sealed class BookingManageController(
     public IActionResult GuestVerify(string code)
     {
         Response.Headers.CacheControl = "no-store";
-        return View("GuestOtp", new GuestOtpFormViewModel { BookingCode = code });
+        var savedPhone = TempData["GuestOtpPhone"] as string ?? string.Empty;
+        var cooldownText = TempData["GuestOtpCooldown"] as string;
+        int.TryParse(cooldownText, out var cooldown);
+
+        var demoCode = otp.IsDemoAlertMode
+            ? DemoOtpBridge.Consume(provider, Request, Response, DemoFlowGuest, code.Trim().ToUpperInvariant())
+            : null;
+        ViewData["IsDemoAlertMode"] = otp.IsDemoAlertMode;
+        ViewData["DemoOtpCode"] = demoCode;
+
+        return View("GuestOtp", new GuestOtpFormViewModel
+        {
+            BookingCode = code,
+            Phone = savedPhone,
+            PhoneSubmitted = !string.IsNullOrWhiteSpace(savedPhone),
+            CooldownSecondsRemaining = Math.Max(0, cooldown),
+            IsDemoAlertMode = otp.IsDemoAlertMode
+        });
     }
 
     [HttpPost("guest/{code}/otp/send")]
     [AllowAnonymous, EnableRateLimiting("phone-otp"), ValidateAntiForgeryToken]
     public async Task<IActionResult> GuestSend(string code, string phone, CancellationToken ct)
     {
-        var sent = await otp.SendAsync(code, phone, ct);
-        TempData[sent.Ok ? "SuccessMessage" : "ErrorMessage"] = sent.Message;
+        var normalized = VietnamPhone.Normalize(phone);
+        if (normalized is null)
+        {
+            TempData["ErrorMessage"] = "Số điện thoại Việt Nam không hợp lệ.";
+            return RedirectToAction(nameof(GuestVerify), new { code });
+        }
+
+        TempData["GuestOtpPhone"] = normalized;
+        var sent = await otp.SendWithResultAsync(code, normalized, ct);
+        if (!sent.Succeeded)
+        {
+            TempData["ErrorMessage"] = sent.Message;
+        }
+        else if (sent.Delivered)
+        {
+            if (sent.DemoOtpCode is not null)
+                DemoOtpBridge.Issue(provider, Request, Response, DemoFlowGuest, code.Trim().ToUpperInvariant(), sent.DemoOtpCode);
+            TempData[sent.DemoOtpCode is not null ? "SuccessMessage" : "WarningMessage"] = sent.Message;
+            if (sent.CooldownSecondsRemaining > 0)
+                TempData["GuestOtpCooldown"] = sent.CooldownSecondsRemaining.ToString(CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            // Suppressed (cooldown or no matching booking): neutral warning tone avoids false success claims.
+            TempData["WarningMessage"] = sent.Message;
+            if (sent.CooldownSecondsRemaining > 0)
+                TempData["GuestOtpCooldown"] = sent.CooldownSecondsRemaining.ToString(CultureInfo.InvariantCulture);
+        }
+
         return RedirectToAction(nameof(GuestVerify), new { code });
     }
 
@@ -63,6 +108,10 @@ public sealed class BookingManageController(
     [AllowAnonymous, EnableRateLimiting("phone-otp"), ValidateAntiForgeryToken]
     public async Task<IActionResult> GuestVerifyOtp(string code, string phone, string challengeCode, CancellationToken ct)
     {
+        var normalized = VietnamPhone.Normalize(phone);
+        if (normalized is not null)
+            TempData["GuestOtpPhone"] = normalized;
+
         var bookingId = await otp.VerifyAsync(code, phone, challengeCode, ct);
         if (bookingId is null)
         {

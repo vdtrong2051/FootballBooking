@@ -4,6 +4,8 @@
 .agents/
 AGENTS.md
 TASKS.md
+!AGENTS.md
+!TASKS.md
 FILE_MANIFEST.txt
 artifacts/
 .tmp-localappdata/
@@ -41,6 +43,7 @@ yarn-error.log*
 *.sql
 *.sql.gz
 !db/football_booking.sql
+!db/seed_demo_2026_11_12.sql
 
 # =========================
 # Biến môi trường và bí mật

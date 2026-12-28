@@ -74,6 +74,15 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
 
     public async Task<IReadOnlyList<BookingSummaryDto>> ListBookingsAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken)
     {
+        var paged = await ListBookingsPagedAsync(bookingDate, fieldId, status, 1, 100, cancellationToken);
+        return paged.Items;
+    }
+
+    public async Task<PagedResult<BookingSummaryDto>> ListBookingsPagedAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+
         var query = dbContext.Bookings
             .AsNoTracking()
             .Include(booking => booking.Field)
@@ -94,26 +103,78 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
             query = query.Where(booking => booking.Status == status.Value);
         }
 
+        var totalCount = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)safeSize));
+        var effectivePage = Math.Min(safePage, totalPages);
+
         var bookings = await query
             .OrderByDescending(booking => booking.BookingDate)
             .ThenBy(booking => booking.StartMinute)
-            .Take(100)
+            .ThenBy(booking => booking.BookingCode)
+            .Skip((effectivePage - 1) * safeSize)
+            .Take(safeSize)
             .ToListAsync(cancellationToken);
 
-        return bookings.Select(ToSummaryDto).ToArray();
+        return new PagedResult<BookingSummaryDto>(bookings.Select(ToSummaryDto).ToArray(), effectivePage, safeSize, totalCount);
     }
 
     public async Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhoneNormalized, CancellationToken cancellationToken)
     {
+        var paged = await ListCustomerBookingsPagedAsync(customerUserId, 1, 50, cancellationToken);
+        return paged.Items;
+    }
+
+    public async Task<PagedResult<BookingSummaryDto>> ListCustomerBookingsPagedAsync(Guid customerUserId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+
         var query = dbContext.Bookings
             .AsNoTracking()
             .Include(booking => booking.Field)
             .Where(booking => booking.CustomerUserId == customerUserId);
 
+        var totalCount = await query.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)safeSize));
+        var effectivePage = Math.Min(safePage, totalPages);
+
         var bookings = await query
             .OrderByDescending(booking => booking.BookingDate)
             .ThenByDescending(booking => booking.StartMinute)
-            .Take(50)
+            .ThenByDescending(booking => booking.CreatedAtUtc)
+            .ThenByDescending(booking => booking.Id)
+            .Skip((effectivePage - 1) * safeSize)
+            .Take(safeSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<BookingSummaryDto>(bookings.Select(ToSummaryDto).ToArray(), effectivePage, safeSize, totalCount);
+    }
+
+    public async Task<IReadOnlyList<BookingSummaryDto>> ListScheduleWorkBookingsAsync(DateOnly fromDate, DateOnly toDateExclusive, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Bookings
+            .AsNoTracking()
+            .Include(booking => booking.Field)
+            .Where(booking => booking.BookingDate >= fromDate && booking.BookingDate < toDateExclusive)
+            .Where(booking => booking.Status == BookingStatus.PendingPayment
+                || booking.Status == BookingStatus.Confirmed
+                || booking.Status == BookingStatus.CheckedIn
+                || booking.Status == BookingStatus.InProgress);
+
+        if (fieldId is not null)
+        {
+            query = query.Where(booking => booking.FieldId == fieldId.Value);
+        }
+
+        if (status is not null)
+        {
+            query = query.Where(booking => booking.Status == status.Value);
+        }
+
+        var bookings = await query
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .Take(200)
             .ToListAsync(cancellationToken);
 
         return bookings.Select(ToSummaryDto).ToArray();

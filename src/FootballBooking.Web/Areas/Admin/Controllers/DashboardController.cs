@@ -1,4 +1,6 @@
+using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Application.Common.Security;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Reports;
 using FootballBooking.Web.Areas.Admin.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +11,7 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/dashboard")]
 [Authorize(Policy = "InternalUser")]
-public sealed class DashboardController(IReportService reportService) : Controller
+public sealed class DashboardController(IReportService reportService, ISystemClock? clock = null) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -53,9 +55,9 @@ public sealed class DashboardController(IReportService reportService) : Controll
         return Json(await reportService.GetUtilizationChartAsync(fromDate, toDate, cancellationToken));
     }
 
-    private static (DateOnly FromDate, DateOnly ToDate) ResolveRange(string? from, string? to)
+    private (DateOnly FromDate, DateOnly ToDate) ResolveRange(string? from, string? to)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = VietnameseDisplay.BusinessDate(clock?.UtcNow ?? DateTimeOffset.UtcNow);
         var weekStart = today.AddDays(-6);
         var fromDate = DateOnly.TryParse(from, out var parsedFrom) ? parsedFrom : weekStart;
         var toDate = DateOnly.TryParse(to, out var parsedTo) ? parsedTo : today;

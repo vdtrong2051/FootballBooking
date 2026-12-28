@@ -28,8 +28,8 @@ public sealed class Gd5CFieldZones : Migration
         migrationBuilder.CreateIndex("IX_FieldZones_Code", "FieldZones", "Code", unique: true);
         migrationBuilder.AddColumn<Guid>(name: "ZoneId", table: "Fields", type: "char(36)", nullable: true);
         migrationBuilder.CreateIndex("IX_Fields_ZoneId", "Fields", "ZoneId");
-        migrationBuilder.AddForeignKey("FK_Fields_FieldZones_ZoneId", "Fields", "ZoneId",
-            "FieldZones", "Id", onDelete: ReferentialAction.Restrict);
+        migrationBuilder.AddForeignKey(name: "FK_Fields_FieldZones_ZoneId", table: "Fields", column: "ZoneId",
+            principalTable: "FieldZones", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
     }
     protected override void Down(MigrationBuilder migrationBuilder)
     {

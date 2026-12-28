@@ -4,14 +4,14 @@
     var accountLabel = User.Identity?.Name ?? "Nhân viên";
 }
 <header class="fb4c-admin-topbar sticky top-0 z-30 border-b border-line bg-white">
-    <div class="fb4c-topbar-inner flex min-h-16 items-center justify-between gap-3 px-4 lg:px-6">
+    <div class="fb4c-topbar-inner flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 lg:px-6">
         <div class="flex min-w-0 items-center gap-3">
-            <button class="fb-button fb-button-secondary shrink-0 px-3 lg:hidden" type="button" aria-label="Mở menu quản trị" data-hs-overlay="#admin-mobile-sidebar">
+            <button class="fb-button fb-button-secondary fb-button-icon shrink-0 lg:hidden" type="button" aria-label="Mở menu quản trị" data-hs-overlay="#admin-mobile-sidebar">
                 <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel("menu")' />
             </button>
             <div class="min-w-0">
                 <p class="fb4c-topbar-eyebrow text-xs font-medium uppercase text-muted">FootballBooking · Quản trị</p>
-                <h1 class="truncate text-base font-semibold text-ink">@ViewData["Title"]</h1>
+                <p class="text-base font-semibold text-ink">@ViewData["Title"]</p>
             </div>
         </div>
         <div class="fb4c-topbar-tools flex shrink-0 items-center gap-2">
@@ -22,7 +22,10 @@
             <a class="fb4c-site-link hidden text-sm font-medium sm:inline-flex" href="/">Xem website</a>
             @if (User.Identity?.IsAuthenticated == true)
             {
-                <span class="fb4c-user-chip hidden max-w-44 truncate text-xs font-medium text-ink xl:inline-flex" title="@accountLabel">@accountLabel</span>
+                <details class="fb4c-account-menu">
+                    <summary class="fb4c-user-chip" aria-label="Xem tài khoản quản trị"><span class="fb4c-account-label">@accountLabel</span><span class="fb4c-account-short">Tài khoản</span></summary>
+                    <div class="fb4c-account-popover"><p class="text-xs text-muted">Tài khoản đang đăng nhập</p><p class="break-words font-medium">@accountLabel</p></div>
+                </details>
                 <form asp-area="Admin" asp-controller="Auth" asp-action="Logout" method="post">
                     <button type="submit" class="fb-button fb-button-secondary">Đăng xuất</button>
                 </form>
