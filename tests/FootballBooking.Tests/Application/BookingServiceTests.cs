@@ -668,6 +668,9 @@ public sealed class BookingServiceTests
         public Task<bool> BookingCodeExistsAsync(string bookingCode, CancellationToken cancellationToken)
             => Task.FromResult(Bookings.Any(booking => booking.BookingCode == bookingCode));
 
+        public Task<IReadOnlyList<FootballBooking.Domain.Payments.PaymentAttempt>> ListOpenPaymentAttemptsAsync(Guid bookingId, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<FootballBooking.Domain.Payments.PaymentAttempt>>([]);
+
         public Task<bool> SuccessfulPaymentReferenceExistsAsync(string transactionCode, CancellationToken cancellationToken)
             => Task.FromResult(Bookings.SelectMany(booking => booking.Payments).Any(payment =>
                 payment.Status == PaymentRecordStatus.Succeeded

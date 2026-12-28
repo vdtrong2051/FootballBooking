@@ -1,6 +1,7 @@
 using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
+using FootballBooking.Domain.Payments;
 
 namespace FootballBooking.Web.ViewModels.Payments;
 
@@ -8,7 +9,7 @@ public sealed class CheckoutPageViewModel
 {
     public required BookingDetailDto Booking { get; init; }
     public long DepositRequiredAmount { get; init; }
-    public IReadOnlyList<PaymentAttemptDto> Attempts { get; init; } = [];
+    public required PaymentProgress Progress { get; init; }
     public string? VietQrImageUrl { get; init; }
     public string? LanDemoUrl { get; init; }
     public bool EnableLanDemo { get; init; }
@@ -17,7 +18,10 @@ public sealed class CheckoutPageViewModel
     public string? BankAccountNumber { get; init; }
     public string? BankAccountName { get; init; }
     public bool EnableDemoGateway { get; init; }
-    public PaymentAttemptDto? LatestAttempt => Attempts.FirstOrDefault();
+    /// <summary>A bank transfer the customer may have made just before the hold ran out.</summary>
+    public bool CanReportLate => Progress.Stage is PaymentStage.HoldExpired or PaymentStage.Cancelled
+        && Progress.Attempt is { Method: PaymentMethod.VietQr or PaymentMethod.BankTransfer,
+            Status: PaymentAttemptStatus.Pending or PaymentAttemptStatus.Expired };
     public static string MethodName(PaymentMethod method) => method switch
     {
         PaymentMethod.VietQr => "VietQR",

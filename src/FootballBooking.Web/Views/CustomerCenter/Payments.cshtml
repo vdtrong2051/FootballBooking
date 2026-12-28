@@ -18,7 +18,7 @@
         <tbody class="divide-y divide-line">
             @foreach (var payment in Model.ReceivedPayments)
             {
-                <tr><td><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td>@BookingLabels.PaymentMethod(payment.Method)</td><td class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td>@BookingLabels.PaymentRecordStatus(payment.Status)</td><td class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
+                <tr><td><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td>@BookingLabels.PaymentMethod(payment.Method)</td><td class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td>@(payment.PaymentType == PaymentRecordType.Refund ? "Đã hoàn lại" : BookingLabels.PaymentRecordStatus(payment.Status))</td><td class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
             }
         </tbody></table></div>
     }

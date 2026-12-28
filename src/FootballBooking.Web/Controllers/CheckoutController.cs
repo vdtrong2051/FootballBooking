@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Common.Time;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Payments;
@@ -15,6 +16,8 @@ namespace FootballBooking.Web.Controllers;
 public sealed class CheckoutController(
     IBookingService bookings,
     IPaymentAttemptService attempts,
+    ITransferRefundService refunds,
+    ISystemClock clock,
     IOptions<PaymentOptions> options,
     IWebHostEnvironment environment,
     IDataProtectionProvider protection,
@@ -28,8 +31,9 @@ public sealed class CheckoutController(
         Response.Headers.CacheControl = "no-store";
         var history = await attempts.ListForBookingAsync(booking.Id, ct);
         var config = options.Value;
-        var latest = history.FirstOrDefault(x => x.Status == PaymentAttemptStatus.Pending
-            && x.ExpiresAtUtc > DateTimeOffset.UtcNow);
+        var now = clock.UtcNow;
+        var progress = PaymentProgress.Of(booking.Status, booking.ExpiresAtUtc, history, now);
+        var latest = progress.Stage == PaymentStage.AwaitingPayment ? progress.Attempt : null;
         // DEV: never generate a bank-transfer QR. The LAN QR contains only a
         // time-limited URL for the simulated checkout on this machine.
         string lanBase = string.Empty;
@@ -56,7 +60,7 @@ public sealed class CheckoutController(
         {
             Booking = booking,
             DepositRequiredAmount = BookingDepositPolicy.RequiredAmount(booking.TotalAmount, bookingPolicy ?? new BookingPolicyOptions()),
-            Attempts = history,
+            Progress = progress,
             VietQrImageUrl = qr,
             LanDemoUrl = lanDemoUrl,
             EnableLanDemo = lanDemo,
@@ -90,15 +94,33 @@ public sealed class CheckoutController(
         if (booking is null) return NotFound();
         Response.Headers.CacheControl = "no-store";
         var history = await attempts.ListForBookingAsync(booking.Id, ct);
-        var current = history.FirstOrDefault();
-        return Json(new
-        {
-            bookingStatus = booking.Status.ToString(),
-            paymentStatus = booking.PaymentStatus.ToString(),
-            attemptStatus = current?.Status.ToString(),
-            expiresAtUtc = current?.ExpiresAtUtc,
-            serverTimeUtc = DateTimeOffset.UtcNow
-        });
+        return Json(new { state = PaymentProgress.Of(booking.Status, booking.ExpiresAtUtc, history, clock.UtcNow).Token });
+    }
+
+    /// <summary>The customer's own statement; only staff can turn it into a payment.</summary>
+    [HttpPost("{code}/reported")]
+    [ValidateAntiForgeryToken]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("sensitive-booking")]
+    public async Task<IActionResult> Reported(string code, CancellationToken ct)
+    {
+        var booking = await AllowedBookingAsync(code, ct);
+        if (booking is null) return NotFound();
+        var result = await attempts.ReportTransferAsync(booking.Id, ct);
+        if (!result.Succeeded) TempData["ErrorMessage"] = result.Error;
+        return RedirectToAction(nameof(Index), new { code });
+    }
+
+    [HttpPost("{code}/refund-account")]
+    [ValidateAntiForgeryToken]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("sensitive-booking")]
+    public async Task<IActionResult> RefundAccount(string code, string? bankName, string? accountNumber, string? accountName, CancellationToken ct)
+    {
+        var booking = await AllowedBookingAsync(code, ct);
+        if (booking is null) return NotFound();
+        var result = await refunds.SetRefundAccountAsync(booking.Id, bankName, accountNumber, accountName, ct);
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
+            ? "Đã lưu tài khoản nhận tiền hoàn." : result.Error;
+        return RedirectToAction(nameof(Index), new { code });
     }
 
     private async Task<BookingDetailDto?> AllowedBookingAsync(string code, CancellationToken ct)

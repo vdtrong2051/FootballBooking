@@ -27,16 +27,26 @@ public sealed class EfPaymentAttemptStore(ApplicationDbContext dbContext)
         => await Db.PaymentAttempts.AsNoTracking().Where(x => x.BookingId == bookingId)
             .OrderByDescending(x => x.CreatedAtUtc).Take(take).ToListAsync(ct);
 
-    public async Task<IReadOnlyList<(PaymentAttempt Attempt, string BookingCode)>> ListRecentAttemptsAsync(int take, CancellationToken ct)
+    public async Task<IReadOnlyList<(PaymentAttempt Attempt, string BookingCode, BookingStatus BookingStatus)>> ListRecentAttemptsAsync(int take, CancellationToken ct)
     {
         var rows = await (
             from attempt in Db.PaymentAttempts.AsNoTracking()
             join booking in Db.Bookings.AsNoTracking() on attempt.BookingId equals booking.Id
-            orderby attempt.CreatedAtUtc descending
-            select new { Attempt = attempt, booking.BookingCode })
+            orderby attempt.Status == PaymentAttemptStatus.TransferReported
+                || attempt.Status == PaymentAttemptStatus.RefundPending
+                || attempt.Status == PaymentAttemptStatus.NeedsReconciliation descending, attempt.CreatedAtUtc descending
+            select new { Attempt = attempt, booking.BookingCode, booking.Status })
             .Take(take).ToListAsync(ct);
-        return rows.Select(x => (x.Attempt, x.BookingCode)).ToArray();
+        return rows.Select(x => (x.Attempt, x.BookingCode, x.Status)).ToArray();
     }
+
+    public async Task<IReadOnlyList<PaymentAttempt>> ListOverdueTransfersAsync(DateTimeOffset now, CancellationToken ct)
+        => await (
+            from attempt in Db.PaymentAttempts.AsNoTracking()
+            join booking in Db.Bookings.AsNoTracking() on attempt.BookingId equals booking.Id
+            where attempt.Status == PaymentAttemptStatus.TransferReported
+                && (attempt.ExpiresAtUtc <= now || booking.Status != BookingStatus.PendingPayment)
+            select attempt).ToListAsync(ct);
 
     public async Task<bool> IsReferenceUsedAsync(string reference, Guid exceptAttemptId, CancellationToken ct)
         => await Db.PaymentAttempts.AnyAsync(x => x.Id != exceptAttemptId && x.ExternalReference == reference, ct)

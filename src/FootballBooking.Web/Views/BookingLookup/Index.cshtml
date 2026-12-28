@@ -40,6 +40,7 @@
         else
         {
             <h2 class="font-semibold text-ink">@Model.Result.BookingCode</h2>
+            @await Component.InvokeAsync("PaymentNotice", new { booking = Model.Result })
             <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt class="text-muted">Sân</dt><dd class="font-semibold text-ink">@Model.Result.FieldName</dd></div>
                 <div><dt class="text-muted">Ngày</dt><dd class="font-semibold text-ink">@VietnameseDisplay.Date(Model.Result.BookingDate)</dd></div>
