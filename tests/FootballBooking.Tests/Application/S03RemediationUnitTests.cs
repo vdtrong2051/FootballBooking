@@ -63,7 +63,10 @@ public sealed class S03RemediationUnitTests
         {
             ["Sms:Provider"] = provider,
             ["Sms:AllowDemoOtp"] = allowDemo.ToString(),
-            ["Sms:IsRealProduction"] = isRealProd.ToString()
+            ["Sms:IsRealProduction"] = isRealProd.ToString(),
+            ["Sms:DemoAccessKey"] = new string('x', 32),
+            ["Sms:DemoDatabaseName"] = "football_booking_s04_demo_test",
+            ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=football_booking_s04_demo_test"
         }).Build();
         var env = new StubHostEnvironment { EnvironmentName = envName };
         var sender = new PhoneSmsSender(new HttpClient(), config, env, NullLogger<PhoneSmsSender>.Instance);
@@ -162,6 +165,29 @@ public sealed class S03RemediationUnitTests
         // Active net paid = 300,000; Cancelled net paid = 150,000 - 50,000 = 100,000 => Total = 400,000
         Assert.Equal(400_000L, totalStep.End);
         Assert.Equal(totalStep.End, deltaSum);
+    }
+
+    [Fact]
+    public async Task RevenueReports_IncludeNoShowAndCancelledReceipts_AndReconcileToLedger()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 28, 7, 0, 0, TimeSpan.Zero));
+        var date = new DateOnly(2026, 12, 28);
+        var store = new StubReportStore(
+        [
+            MakeReportRecord("DONE", date, 360, 420, BookingStatus.Completed, 300000, 0, 0, 0, 300000, 0),
+            MakeReportRecord("NO-SHOW", date, 420, 480, BookingStatus.NoShow, 200000, 0, 0, 0, 200000, 0),
+            MakeReportRecord("CANCEL-FEE", date, 480, 540, BookingStatus.Cancelled, 300000, 0, 0, 30000, 300000, 270000),
+            MakeReportRecord("CANCEL-PARTIAL", date, 540, 600, BookingStatus.Cancelled, 100000, 0, 0, 0, 100000, 80000)
+        ]);
+        var service = new ReportService(store, clock);
+        var report = await service.GetOwnerReportAsync(date, date, CancellationToken.None);
+        Assert.Equal(VietnameseDisplay.Money(550000), report.Metrics[0].Value);
+        var chart = await service.GetRevenueChartAsync(date, date, CancellationToken.None);
+        Assert.Equal(550000, chart.Datasets[0].WaterfallSteps!.Single(s => s.IsTotal).End);
+        var waterfall = await service.GetRevenueWaterfallChartAsync(date, date, CancellationToken.None);
+        var steps = waterfall.Datasets[0].WaterfallSteps!;
+        Assert.Equal(550000, steps.Single(s => s.IsTotal).End);
+        Assert.Equal(550000, steps.Where(s => !s.IsTotal).Sum(s => s.Delta));
     }
 
     private static BookingSummaryDto MakeSummary(string code, DateOnly date, int start, BookingStatus status, PaymentStatus payment)

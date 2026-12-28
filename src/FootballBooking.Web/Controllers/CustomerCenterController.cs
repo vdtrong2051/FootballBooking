@@ -173,7 +173,9 @@ public sealed class CustomerCenterController(
             ModelState.AddModelError(string.Empty, result.Error);
             return View(model);
         }
-        await signIn.RefreshSignInAsync(user);
+        var refreshed = await users.FindByIdAsync(user.Id.ToString());
+        if (refreshed is null) return Unauthorized();
+        await signIn.RefreshSignInAsync(refreshed);
         TempData["SuccessMessage"] = "Đã xác thực số điện thoại mới. Những booking cũ vẫn giữ nguyên quyền sở hữu.";
         return RedirectToAction(nameof(Profile));
     }

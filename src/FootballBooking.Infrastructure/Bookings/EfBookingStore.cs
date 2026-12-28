@@ -141,6 +141,7 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
             .OrderByDescending(booking => booking.BookingDate)
             .ThenByDescending(booking => booking.StartMinute)
             .ThenByDescending(booking => booking.CreatedAtUtc)
+            .ThenByDescending(booking => booking.Id)
             .Skip((effectivePage - 1) * safeSize)
             .Take(safeSize)
             .ToListAsync(cancellationToken);

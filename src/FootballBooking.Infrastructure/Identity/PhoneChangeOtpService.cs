@@ -123,24 +123,34 @@ public sealed class PhoneChangeOtpService(
         if (await IsReservedByAnotherUserAsync(user.Id, phone, ct))
             return (false, "Số điện thoại đã được sử dụng.");
 
-        var oldPhone = VietnamPhone.Normalize(user.PhoneNumber);
         try
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            var reserved = await users.AddLoginAsync(user,
-                new UserLoginInfo(LoginProvider, phone, "Verified phone"));
-            if (!reserved.Succeeded) return (false, "Không thể đăng ký số điện thoại mới.");
-            var changed = await users.ChangePhoneNumberAsync(user, phone, code);
-            if (!changed.Succeeded) return (false, "Không thể xác nhận số điện thoại mới.");
-            if (oldPhone is not null)
+            // The MySQL retrying strategy must own the complete transaction.
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
-                var removed = await users.RemoveLoginAsync(user, LoginProvider, oldPhone);
-                if (!removed.Succeeded) return (false, "Không thể cập nhật quyền sở hữu số điện thoại.");
-            }
-            var clear = await users.RemoveAuthenticationTokenAsync(user, Provider, TokenKey);
-            if (!clear.Succeeded) return (false, "Không thể hoàn tất xác thực.");
-            await transaction.CommitAsync(ct);
-            return (true, string.Empty);
+                db.ChangeTracker.Clear();
+                var current = await users.FindByIdAsync(user.Id.ToString());
+                if (current is null) return (false, "Không tìm thấy tài khoản.");
+                // A retried commit may already have completed.
+                if (VietnamPhone.Normalize(current.PhoneNumber) == phone && current.PhoneNumberConfirmed)
+                    return (true, string.Empty);
+                var oldPhone = VietnamPhone.Normalize(current.PhoneNumber);
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                var reserved = await users.AddLoginAsync(current,
+                    new UserLoginInfo(LoginProvider, phone, "Verified phone"));
+                if (!reserved.Succeeded) return (false, "Không thể đăng ký số điện thoại mới.");
+                var changed = await users.ChangePhoneNumberAsync(current, phone, code);
+                if (!changed.Succeeded) return (false, "Không thể xác nhận số điện thoại mới.");
+                if (oldPhone is not null)
+                {
+                    var removed = await users.RemoveLoginAsync(current, LoginProvider, oldPhone);
+                    if (!removed.Succeeded) return (false, "Không thể cập nhật quyền sở hữu số điện thoại.");
+                }
+                var clear = await users.RemoveAuthenticationTokenAsync(current, Provider, TokenKey);
+                if (!clear.Succeeded) return (false, "Không thể hoàn tất xác thực.");
+                await transaction.CommitAsync(ct);
+                return (true, string.Empty);
+            });
         }
         catch (DbUpdateException)
         {

@@ -139,8 +139,8 @@
                             <option value="SpecialRange" selected="@(Model.PricingRules[i].RuleType == PricingRuleType.SpecialRange)">Khoảng đặc biệt</option>
                         </select>
                     </div>
-                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveFrom">Bắt đầu hiệu lực</label><input class="fb-input" id="PricingRules_@(i)__EffectiveFrom" name="PricingRules[@i].EffectiveFrom" type="date" value="@DateValue(Model.PricingRules[i].EffectiveFrom)" /></div>
-                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveTo">Kết thúc</label><input class="fb-input" id="PricingRules_@(i)__EffectiveTo" name="PricingRules[@i].EffectiveTo" type="date" value="@DateValue(Model.PricingRules[i].EffectiveTo)" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveFrom">Bắt đầu hiệu lực</label><input class="fb-input" id="PricingRules_@(i)__EffectiveFrom" name="PricingRules[@i].EffectiveFrom" type="date" value="@DateValue(Model.PricingRules[i].EffectiveFrom)" data-local-date data-local-date-required /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveTo">Kết thúc</label><input class="fb-input" id="PricingRules_@(i)__EffectiveTo" name="PricingRules[@i].EffectiveTo" type="date" value="@DateValue(Model.PricingRules[i].EffectiveTo)" data-local-date /></div>
                     <div>
                         <label class="fb-label" for="PricingRules_@(i)__StartMinute">Từ giờ (HH:mm)</label>
                         <input class="fb-input" id="PricingRules_@(i)__StartMinute" name="PricingRules[@i].StartTimeText" type="text" inputmode="numeric" list="fb-time-hhmm-options" placeholder="06:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" value="@TimeValue(Model.PricingRules[i].StartTimeText, Model.PricingRules[i].StartMinute)" required />

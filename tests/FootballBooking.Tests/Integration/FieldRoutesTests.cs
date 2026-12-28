@@ -261,6 +261,12 @@ public sealed class FieldRoutesTests
         Assert.Equal("26/07/2026", createModel.BookingDateText);
         Assert.Equal(1080, createModel.StartMinute);
         Assert.Equal(1140, createModel.EndMinute);
+
+        var lateResult = Assert.IsType<Microsoft.AspNetCore.Mvc.ViewResult>(
+            await bookingsController.Create(fieldId, "2026-07-26", 1410, CancellationToken.None));
+        var lateModel = Assert.IsType<FootballBooking.Web.ViewModels.Bookings.BookingCreateViewModel>(lateResult.Model);
+        Assert.Equal(1410, lateModel.StartMinute);
+        Assert.Equal(1440, lateModel.EndMinute);
     }
 
     [Fact]

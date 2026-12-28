@@ -10,7 +10,7 @@ test("admin-schedule uses Asia/Ho_Chi_Minh now and 24:00:00 slotMaxTime", () => 
   assert.match(src, /timeZone:\s*["']Asia\/Ho_Chi_Minh["']/);
   assert.match(src, /slotMaxTime:\s*["']24:00:00["']/);
   assert.match(src, /now:\s*businessNowIso/);
-  assert.match(src, /startMinute <= 1380/);
+  assert.match(src, /startMinute >= 0 && startMinute < 1440/);
   assert.match(src, /info\.dateStr/);
 });
 

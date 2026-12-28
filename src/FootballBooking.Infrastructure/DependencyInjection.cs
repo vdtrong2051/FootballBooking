@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddHostedService<FieldBootstrapService>();
         services.AddScoped<DevelopmentCommerceSeeder>();
         services.AddScoped<DevelopmentOperationsSeeder>();
+        services.AddScoped<S04DemoProvisioner>();
 
         return services;
     }

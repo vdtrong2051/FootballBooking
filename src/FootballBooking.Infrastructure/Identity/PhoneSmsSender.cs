@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 
 namespace FootballBooking.Infrastructure.Identity;
 
@@ -24,12 +25,32 @@ public sealed class PhoneSmsSender(
 {
     private string Mode => config["Sms:Provider"]?.Trim() ?? string.Empty;
     private bool AllowDemoOtp => bool.TryParse(config["Sms:AllowDemoOtp"], out var allow) && allow;
-    private bool IsRealProduction => bool.TryParse(config["Sms:IsRealProduction"], out var prod) && prod;
+    private bool HasIsolatedDemoDatabase
+    {
+        get
+        {
+            var expected = config["Sms:DemoDatabaseName"];
+            if (string.IsNullOrWhiteSpace(expected)
+                || !expected.StartsWith("football_booking_", StringComparison.OrdinalIgnoreCase)
+                || !expected.Contains("_demo", StringComparison.OrdinalIgnoreCase)) return false;
+            try
+            {
+                var actual = !string.IsNullOrWhiteSpace(config["DB_HOST"])
+                    ? config["DB_NAME"]
+                    : new MySqlConnectionStringBuilder(config.GetConnectionString("DefaultConnection") ?? "").Database;
+                return string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (ArgumentException) { return false; }
+        }
+    }
 
     public bool IsDemoAlertMode =>
         Mode.Equals("DemoAlert", StringComparison.OrdinalIgnoreCase)
         && AllowDemoOtp
-        && !IsRealProduction;
+        && bool.TryParse(config["Sms:IsRealProduction"], out var realProduction)
+        && !realProduction
+        && (config["Sms:DemoAccessKey"]?.Length ?? 0) >= 32
+        && HasIsolatedDemoDatabase;
 
     private bool HasValidTwilioConfig =>
         Mode.Equals("Twilio", StringComparison.OrdinalIgnoreCase)
@@ -70,7 +91,7 @@ public sealed class PhoneSmsSender(
 
         if (IsDevConsoleMode)
         {
-            logger.LogWarning("DEVELOPMENT ONLY — SMS to {Phone}: {Body}", phone, message);
+            logger.LogWarning("DEVELOPMENT ONLY — SMS delivery suppressed. Use an authorized DemoAlert session for OTP testing.");
             return;
         }
 

@@ -7,10 +7,12 @@ const initializePreline = () => {
 };
 
 import { initializeAccountCenter } from "./account-center.js";
+import { initializeLocalDates } from "./local-date.mjs";
 
 document.addEventListener("DOMContentLoaded", () => {
   initializePreline();
   initializeAccountCenter();
+  initializeLocalDates(document);
   const sidebar = document.getElementById("admin-desktop-sidebar");
   const toggle = sidebar?.querySelector("[data-sidebar-toggle]");
   if (sidebar && toggle) {

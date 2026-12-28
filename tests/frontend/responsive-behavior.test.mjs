@@ -45,7 +45,7 @@ test('confirmation preserves the submitter and prevents a second submission', ()
     }
   }
   const source = read('Scripts/site.js').replace(/^import .*;\s*$/gm, '');
-  vm.runInNewContext(source, { document, window, HTMLFormElement: Form, initializeAccountCenter() {} });
+  vm.runInNewContext(source, { document, window, HTMLFormElement: Form, initializeAccountCenter() {}, initializeLocalDates() {} });
   document.emit('DOMContentLoaded');
   const form = new Form();
   const trigger = { dataset: { confirmTrigger: '<b>Hủy lịch</b>' } };
@@ -119,6 +119,12 @@ test('calendar reacts only to width changes and disconnects on pagehide', () => 
   const body = content.domNodes[0];
   assert.match(body.className, /fb-schedule-event-short/);
   assert.equal(body.children[0].children[1].textContent, '<b>Khách</b>');
+  const midnight = calendar.options.eventContent({ timeText: '23:30 - 0:00', event: {
+    title: 'Sân 5A · Khách', start: new Date(0), end: new Date(1800000),
+    extendedProps: { fieldName: 'Sân 5A' }
+  } });
+  assert.match(midnight.domNodes[0].className, /fb-schedule-event-tiny/);
+  assert.match(read('Styles/gd4c-admin.css'), /\.fb-schedule-event-tiny \.fb-schedule-event-compact\s*\{\s*flex-direction:row/);
   window.emit('pagehide');
   assert.equal(observer.disconnected, true);
 });

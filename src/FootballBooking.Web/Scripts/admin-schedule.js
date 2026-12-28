@@ -111,7 +111,9 @@ if (calendarElement) {
       const name = info.event.title.startsWith(prefix) ? info.event.title.slice(prefix.length) : info.event.title;
       const body = document.createElement("div");
       const duration = info.event.start && info.event.end ? info.event.end - info.event.start : 0;
-      body.className = "fb-schedule-event-content" + (duration > 0 && duration <= 3600000 ? " fb-schedule-event-short" : "");
+      body.className = "fb-schedule-event-content"
+        + (duration > 0 && duration <= 3600000 ? " fb-schedule-event-short" : "")
+        + (duration > 0 && duration <= 1800000 ? " fb-schedule-event-tiny" : "");
       const full = document.createElement("div");
       full.className = "fb-schedule-event-full";
       const time = document.createElement("span");
@@ -192,7 +194,7 @@ if (calendarElement) {
         targetUrl.searchParams.set("fieldId", fieldId);
       }
       targetUrl.searchParams.set("date", yyyyMmDd);
-      if (startMinute >= 360 && startMinute <= 1380) {
+      if (startMinute >= 0 && startMinute < 1440) {
         targetUrl.searchParams.set("startMinute", String(startMinute));
       }
       window.location.assign(targetUrl.toString());

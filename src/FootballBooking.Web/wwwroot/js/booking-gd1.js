@@ -23,7 +23,8 @@
   };
   const { money, discount, minute } = globalThis.VietnameseDisplay;
   const isDate = (value) => /^\d{2}\/\d{2}\/\d{4}$/.test(value.trim());
-  let revision = 0;
+  let availabilityRevision = 0;
+  let quoteRevision = 0;
   let availabilityAbort = null;
   let quoteAbort = null;
   let timer = null;
@@ -98,9 +99,12 @@
 
   async function updateAvailability({ preserveSelection = false, quiet = false } = {}) {
     const previousStart = preserveSelection ? selectedStart() : -1;
-    const myRevision = ++revision;
+    const myRevision = ++availabilityRevision;
     availabilityAbort?.abort();
-    if (!quiet) quoteAbort?.abort();
+    if (!quiet) {
+      ++quoteRevision;
+      quoteAbort?.abort();
+    }
     const startDate = date.value.trim();
     if (!quiet) {
       slots.replaceChildren();
@@ -118,13 +122,15 @@
       const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (myRevision !== revision) return;
+      if (myRevision !== availabilityRevision) return;
       const items = Array.isArray(data) ? data : data.slots;
       if (quiet) {
         // Quiet refresh: update slot availability in place without wiping quote, focus, or active typing.
+        // A user may select another slot while this request is in flight.
+        const currentStart = selectedStart();
         const focusedStart = document.activeElement?.name === 'StartMinute' ? document.activeElement.value : null;
-        if (preserveSelection && previousStart >= 0) {
-          const match = Array.isArray(items) && items.find(x => Number(x.startMinute) === previousStart);
+        if (preserveSelection && currentStart >= 0) {
+          const match = Array.isArray(items) && items.find(x => Number(x.startMinute) === currentStart);
           if (match && match.isAvailable) {
             for (const radio of slots.querySelectorAll('input[name="StartMinute"]')) {
               const slotItem = items.find(x => Number(x.startMinute) === Number(radio.value));
@@ -138,7 +144,9 @@
             }
             return;
           }
-          if (match && !match.isAvailable) {
+          if (!match || !match.isAvailable) {
+            ++quoteRevision;
+            quoteAbort?.abort();
             renderSlots(items);
             slotStatus.textContent = 'Giờ đã chọn vừa được đặt hoặc khóa. Vui lòng chọn giờ khác.';
             clearQuote('Giờ đã chọn không còn khả dụng.');
@@ -169,7 +177,7 @@
       }
       quoteStatus.textContent = 'Chọn một khung giờ để xem giá dự kiến.';
     } catch (error) {
-      if (error.name === 'AbortError' || myRevision !== revision) return;
+      if (error.name === 'AbortError' || myRevision !== availabilityRevision) return;
       if (!quiet) {
         slotStatus.textContent = 'Không tải được khung giờ. Kiểm tra kết nối rồi đổi lại ngày hoặc sân để thử lại.';
         quoteStatus.textContent = 'Không có báo giá do chưa tải được lịch.';
@@ -208,7 +216,7 @@
 
   async function updateQuote() {
     quoteAbort?.abort();
-    const myRevision = ++revision;
+    const myRevision = ++quoteRevision;
     const start = selectedStart();
     updateSummary();
     if (start < 0 || !isDate(date.value)) {
@@ -234,7 +242,7 @@
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (myRevision !== revision) return;
+      if (myRevision !== quoteRevision) return;
       if (!response.ok) {
         clearQuote(data.message || 'Dữ liệu báo giá không hợp lệ.');
         return;
@@ -247,13 +255,13 @@
         ? 'Báo giá cập nhật. Giá cuối cùng sẽ được kiểm tra lại khi xác nhận.'
         : 'Không thể đặt với các lựa chọn hiện tại. Vui lòng kiểm tra thông báo bên dưới.';
     } catch (error) {
-      if (error.name === 'AbortError' || myRevision !== revision) return;
+      if (error.name === 'AbortError' || myRevision !== quoteRevision) return;
       clearQuote('Không tải được báo giá. Kiểm tra kết nối và thử lại.');
     }
   }
 
   function debounceQuote() {
-    ++revision;
+    ++quoteRevision;
     quoteAbort?.abort();
     clearQuote('Đang cập nhật báo giá...');
     clearTimeout(timer);
@@ -266,7 +274,8 @@
   field.addEventListener('change', updateAvailability);
   duration.addEventListener('change', updateAvailability);
   date.addEventListener('input', () => {
-    ++revision;
+    ++availabilityRevision;
+    ++quoteRevision;
     availabilityAbort?.abort();
     quoteAbort?.abort();
     clearQuote('Đang kiểm tra ngày và khung giờ...');
@@ -290,6 +299,9 @@
     }
     submissionChecking = true;
     enableSubmit(false);
+    const selection = () => JSON.stringify([field.value, date.value, selectedStart(), duration.value,
+      phone.value, promotion.value, servicesFromForm()]);
+    const checkedSelection = selection();
     quoteStatus.textContent = 'Đang kiểm tra lại tình trạng sân và giá trước khi đặt...';
     try {
       const response = await fetch('/booking/quote', {
@@ -304,6 +316,10 @@
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const quote = await response.json();
+      if (checkedSelection !== selection()) {
+        quoteStatus.textContent = 'Lựa chọn đã thay đổi. Vui lòng kiểm tra lại báo giá.';
+        return;
+      }
       if (!quote.isValid) {
         showErrors(quote.errors);
         quoteStatus.textContent = 'Lịch hoặc báo giá đã thay đổi. Vui lòng chọn lại giờ hợp lệ.';

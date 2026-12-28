@@ -18,7 +18,7 @@ public sealed class BookingCreateViewModel
     [Range(0, 1439, ErrorMessage = "Vui lòng chọn khung giờ trống.")]
     public int StartMinute { get; set; } = -1;
 
-    [Range(60, 120, ErrorMessage = "Thời lượng không hợp lệ.")]
+    [Range(30, 120, ErrorMessage = "Thời lượng không hợp lệ.")]
     public int DurationMinutes { get; set; } = 60;
 
     // Public booking never binds a manually entered end time.

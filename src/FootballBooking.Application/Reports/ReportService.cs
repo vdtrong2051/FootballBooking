@@ -40,8 +40,9 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var activeMonthBookings = monthBookings.Where(IsOperationalHistory).ToArray();
         var completedAndActiveToday = todayBookings.Where(IsOperationalHistory).ToArray();
 
-        var todayRevenue = completedAndActiveToday.Sum(NetPaid);
-        var monthRevenue = activeMonthBookings.Sum(NetPaid);
+        // Cash received remains revenue even when a booking is later cancelled or marked no-show.
+        var todayRevenue = todayBookings.Sum(NetPaid);
+        var monthRevenue = monthBookings.Sum(NetPaid);
         var outstandingAmount = activeMonthBookings.Sum(RemainingAmount);
         var cancelledCount = monthBookings.Count(booking => booking.Status == BookingStatus.Cancelled);
         var noShowCount = monthBookings.Count(booking => booking.Status == BookingStatus.NoShow);
@@ -180,17 +181,22 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
     {
         var range = NormalizeRange(fromDate, toDate);
         var bookings = await store.ListBookingsAsync(range.FromDate, range.EndExclusive, cancellationToken);
-        var activeBookings = bookings.Where(IsOperationalHistory).ToArray();
-        var cancelledWithFee = bookings.Where(booking => booking.Status == BookingStatus.Cancelled && booking.CancellationFeeAmount > 0).ToArray();
+        var activeBookings = bookings.Where(booking => IsOperationalHistory(booking)
+            || booking.Status == BookingStatus.NoShow
+            || (booking.Status == BookingStatus.Expired && NetPaid(booking) > 0)).ToArray();
+        var cancelled = bookings.Where(booking => booking.Status == BookingStatus.Cancelled).ToArray();
 
         var courtTotal = activeBookings.Sum(booking => booking.CourtAmount);
         var serviceTotal = activeBookings.Sum(booking => booking.ServiceAmount);
         var discountTotal = activeBookings.Sum(booking => booking.DiscountAmount);
-        var cancellationFeeTotal = activeBookings.Sum(booking => booking.CancellationFeeAmount) + cancelledWithFee.Sum(booking => booking.CancellationFeeAmount);
-        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount) + cancelledWithFee.Sum(booking => booking.RefundedAmount);
-        var netPaidTotal = activeBookings.Sum(NetPaid) + cancelledWithFee.Sum(NetPaid);
-        // Reconcile bridge exactly: Court + Service - Discount + CancelFee - Refunded - RemainingBridge == NetPaid.
-        var bridgeBalance = courtTotal + serviceTotal - discountTotal + cancellationFeeTotal - refundedTotal;
+        var cancellationFeeTotal = activeBookings.Sum(booking => booking.CancellationFeeAmount) + cancelled.Sum(booking => booking.CancellationFeeAmount);
+        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount) + cancelled.Sum(booking => booking.RefundedAmount);
+        var cancelledReceiptAdjustment = cancelled.Sum(booking => booking.PaidAmount - booking.CancellationFeeAmount);
+        var netPaidTotal = bookings.Sum(NetPaid);
+        // Cancelled bookings contribute their actual receipts and refunds, without counting
+        // their original court and service obligations as outstanding revenue.
+        var bridgeBalance = courtTotal + serviceTotal - discountTotal + cancellationFeeTotal
+            + cancelledReceiptAdjustment - refundedTotal;
         var uncollectedTotal = bridgeBalance - netPaidTotal;
 
         var rawDeltas = new (string Label, long Delta, string Tone)[]
@@ -199,6 +205,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             ("Dịch vụ", serviceTotal, "info"),
             ("Khuyến mãi", -discountTotal, "warning"),
             ("Phí hủy", cancellationFeeTotal, "active"),
+            ("Điều chỉnh khoản thu khi hủy", cancelledReceiptAdjustment, "info"),
             ("Hoàn trả", -refundedTotal, "danger"),
             (uncollectedTotal >= 0 ? "Còn phải thu" : "Chênh lệch thu phí hủy", -uncollectedTotal, uncollectedTotal >= 0 ? "warning" : "info")
         };
@@ -328,9 +335,12 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
     private static IReadOnlyList<DailyReportPointDto> BuildDailyPoints(IEnumerable<ReportBookingRecordDto> bookings, ReportDateRange range)
     {
         var byDate = bookings
-            .Where(IsOperationalHistory)
             .GroupBy(booking => booking.BookingDate)
-            .ToDictionary(group => group.Key, group => new { Revenue = group.Sum(NetPaid), Count = group.Count() });
+            .ToDictionary(group => group.Key, group => new
+            {
+                Revenue = group.Sum(NetPaid),
+                Count = group.Count(IsOperationalHistory)
+            });
         var points = new List<DailyReportPointDto>();
         for (var date = range.FromDate; date <= range.ToDate; date = date.AddDays(1))
         {

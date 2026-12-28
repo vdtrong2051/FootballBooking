@@ -153,6 +153,11 @@
 .fb-schedule-event-compact, .fb-schedule-event-time-only, .fb-schedule-event-marker { display:none; }
 .fb-schedule-event-short .fb-schedule-event-full { display:none; }
 .fb-schedule-event-short .fb-schedule-event-compact { display:flex; }
+.fb-schedule-event-tiny .fb-schedule-event-compact {
+  flex-direction:row; align-items:baseline; gap:.25rem;
+  white-space:nowrap; font-size:.7rem; line-height:1.1;
+}
+.fb-schedule-event-tiny .fb-schedule-event-compact strong { font-size:inherit; }
 .fc-daygrid-event .fb-schedule-event-full { display:none; }
 .fc-daygrid-event .fb-schedule-event-compact { display:flex; flex-direction:row; flex-wrap:wrap; gap:.25rem; }
 @container (max-width: 150px) {
@@ -163,6 +168,10 @@
   .fb-schedule-event-full, .fb-schedule-event-compact, .fb-schedule-event-short .fb-schedule-event-compact,
   .fc-daygrid-event .fb-schedule-event-compact { display:none; }
   .fb-schedule-event-time-only { display:block; }
+  .fb-schedule-event-tiny .fb-schedule-event-compact { display:none; }
+  .fb-schedule-event-tiny .fb-schedule-event-time-only {
+    display:block; font-size:.7rem; line-height:1.1; white-space:nowrap;
+  }
 }
 @container (max-width: 46px) {
   .fb-schedule-event-time-only { display:block; font-size:.7rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -171,5 +180,7 @@
 @container (max-width: 27px) {
   .fb-schedule-event-time-only { display:none; }
   .fb-schedule-event-marker { display:block; }
+  .fb-schedule-event-tiny .fb-schedule-event-time-only { display:none; }
+  .fb-schedule-event-tiny .fb-schedule-event-marker { display:block; }
 }
 .fb4c-calendar-card .fc .fc-timegrid-event { padding-inline:0; }

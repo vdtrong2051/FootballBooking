@@ -1,31 +1,72 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace FootballBooking.Web;
 
-/// <summary>
-/// Single-use, session-scoped encrypted cookie bridge used exclusively when DemoAlert OTP mode
-/// is explicitly enabled on the server. Prevents cross-session OTP retrieval, URL leakage,
-/// replay, or caching. Never used in Twilio/Console/production mode.
-/// </summary>
+// Tickets live on the server. A copied ticket alone cannot reveal an OTP or be
+// consumed in another authorized browser session. Multiple instances fail closed.
+public sealed class DemoOtpTickets
+{
+    private sealed record Ticket(string Session, string Flow, string Subject, string Code, DateTimeOffset Expires);
+    private readonly ConcurrentDictionary<string, Ticket> _tickets = new();
+
+    public string Issue(string session, string flow, string subject, string code, DateTimeOffset now)
+    {
+        foreach (var item in _tickets.Where(item => item.Value.Expires <= now))
+            _tickets.TryRemove(item.Key, out _);
+        if (_tickets.Count >= 4096) throw new InvalidOperationException("Đã đạt giới hạn phiên Demo.");
+        var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        _tickets[id] = new Ticket(session, flow, subject, code, now.AddMinutes(5));
+        return id;
+    }
+
+    public string? Consume(string id, string session, string flow, string subject, DateTimeOffset now)
+    {
+        if (!_tickets.TryGetValue(id, out var ticket) || ticket.Expires <= now
+            || ticket.Session != session || ticket.Flow != flow || ticket.Subject != subject)
+            return null;
+        return _tickets.TryRemove(id, out var consumed) ? consumed.Code : null;
+    }
+}
+
 public static class DemoOtpBridge
 {
     public const string CookieName = "fb_demo_otp";
-    private const string ProtectorPurpose = "FootballBooking.S03.DemoOtpBridge.v1";
+    private const string ProtectorPurpose = "FootballBooking.DemoOtpBridge.v2";
+    private const string SessionKey = "FootballBooking.DemoAccess";
 
-    public static void Issue(
-        IDataProtectionProvider provider,
-        HttpRequest request,
-        HttpResponse response,
-        string flow,
-        string subject,
-        string? code)
+    public static string? AuthorizedSession(HttpContext context)
     {
-        if (string.IsNullOrWhiteSpace(code) || code.Length != 6 || !code.All(char.IsAsciiDigit))
-            return;
+        var value = context.Session.GetString(SessionKey);
+        if (value is null) return null;
+        var parts = value.Split('|');
+        return parts.Length == 2 && long.TryParse(parts[1], out var expiry)
+            && DateTimeOffset.UtcNow.ToUnixTimeSeconds() < expiry ? parts[0] : null;
+    }
 
-        var protector = provider.CreateProtector(ProtectorPurpose);
-        var expires = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds();
-        var payload = protector.Protect($"{flow}|{subject}|{code}|{expires}");
+    public static bool Authorize(HttpContext context, string? supplied, string? configured)
+    {
+        if (string.IsNullOrWhiteSpace(configured) || configured.Length < 32 || supplied is null)
+            return false;
+        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(configured));
+        var actual = SHA256.HashData(Encoding.UTF8.GetBytes(supplied));
+        if (!CryptographicOperations.FixedTimeEquals(expected, actual)) return false;
+        var session = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        context.Session.SetString(SessionKey, $"{session}|{DateTimeOffset.UtcNow.AddHours(2).ToUnixTimeSeconds()}");
+        return true;
+    }
+
+    public static void Issue(IDataProtectionProvider provider, HttpRequest request, HttpResponse response,
+        string flow, string subject, string? code)
+    {
+        var context = request.HttpContext;
+        var session = AuthorizedSession(context);
+        if (session is null || code is null || code.Length != 6 || !code.All(char.IsAsciiDigit)) return;
+        var id = context.RequestServices.GetRequiredService<DemoOtpTickets>()
+            .Issue(session, flow, subject, code, DateTimeOffset.UtcNow);
+        var payload = provider.CreateProtector(ProtectorPurpose).Protect(id);
         response.Headers.CacheControl = "no-store";
         response.Cookies.Append(CookieName, payload, new CookieOptions
         {
@@ -38,36 +79,17 @@ public static class DemoOtpBridge
         });
     }
 
-    public static string? Consume(
-        IDataProtectionProvider provider,
-        HttpRequest request,
-        HttpResponse response,
-        string flow,
-        string subject)
+    public static string? Consume(IDataProtectionProvider provider, HttpRequest request, HttpResponse response,
+        string flow, string subject)
     {
-        if (!request.Cookies.TryGetValue(CookieName, out var raw))
-            return null;
-
-        // Always delete immediately so the code is strictly single-use.
-        response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });
-
-        string decoded;
-        try { decoded = provider.CreateProtector(ProtectorPurpose).Unprotect(raw); }
-        catch { return null; }
-
-        var parts = decoded.Split('|');
-        if (parts.Length != 4
-            || !string.Equals(parts[0], flow, StringComparison.Ordinal)
-            || !string.Equals(parts[1], subject, StringComparison.Ordinal)
-            || parts[2].Length != 6
-            || !parts[2].All(char.IsAsciiDigit)
-            || !long.TryParse(parts[3], out var expires)
-            || DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expires)
-        {
-            return null;
-        }
-
         response.Headers.CacheControl = "no-store";
-        return parts[2];
+        var session = AuthorizedSession(request.HttpContext);
+        if (session is null || !request.Cookies.TryGetValue(CookieName, out var raw)) return null;
+        response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });
+        string id;
+        try { id = provider.CreateProtector(ProtectorPurpose).Unprotect(raw); }
+        catch (CryptographicException) { return null; }
+        return request.HttpContext.RequestServices.GetRequiredService<DemoOtpTickets>()
+            .Consume(id, session, flow, subject, DateTimeOffset.UtcNow);
     }
 }
