@@ -82,7 +82,7 @@
         <div class="fb-card overflow-hidden">
             <div class="border-b border-line px-4 py-3"><h3 class="font-semibold text-ink">Giờ hoạt động</h3></div>
             <div class="grid divide-y divide-line">
-                @foreach (var hour in Model.OperatingHours)
+                @foreach (var hour in Model.OperatingHours.OrderBy(hour => (hour.DayOfWeek + 6) % 7))
                 {
                     <div class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                         <span class="font-medium">@DayName(hour.DayOfWeek)</span>

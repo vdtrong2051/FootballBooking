@@ -355,12 +355,15 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     private void PrepareBreadcrumb(string title)
     {
         ViewData["Title"] = title;
-        ViewData["Breadcrumbs"] = new List<BreadcrumbItemViewModel>
+        const string section = "Lịch đặt sân";
+        var breadcrumbs = new List<BreadcrumbItemViewModel>
         {
             new("Quản trị", "/admin/dashboard"),
-            new("Lịch đặt sân", "/admin/bookings"),
-            new(title)
+            new(section, "/admin/bookings")
         };
+        // The list page is the section itself, so it is not named a second time.
+        if (title != section) breadcrumbs.Add(new(title));
+        ViewData["Breadcrumbs"] = breadcrumbs;
     }
 
     private static DateOnly? ParseDate(string? value)

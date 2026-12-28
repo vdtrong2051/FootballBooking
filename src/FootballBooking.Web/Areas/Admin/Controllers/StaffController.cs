@@ -27,7 +27,11 @@ public sealed class StaffController(
         var selectedMonth = ParseMonth(month);
         ViewData["Title"] = "Nhân viên & Bảng lương";
         ViewData["SelectedMonth"] = selectedMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        ViewData["Breadcrumbs"] = Breadcrumbs("Nhân viên & Bảng lương");
+        ViewData["Breadcrumbs"] = new List<BreadcrumbItemViewModel>
+        {
+            new("Quản trị", "/admin/dashboard"),
+            new("Nhân viên & Bảng lương")
+        };
 
         var model = await BuildStaffPayrollListAsync(selectedMonth, cancellationToken);
         return View("~/Areas/Admin/Views/Shared/StaffIndex.cshtml", model);
