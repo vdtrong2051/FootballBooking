@@ -75,7 +75,7 @@ public sealed class AccountController(
         user.UpdatedAtUtc = DateTimeOffset.UtcNow;
         await userManager.UpdateAsync(user);
 
-        TempData["SuccessMessage"] = $"Xin chào {user.FullName}!";
+        TempData["SuccessMessage"] = "Đăng nhập thành công.";
         return RedirectToLocal(model.ReturnUrl);
     }
 

@@ -9,6 +9,7 @@ using FootballBooking.Application.Payments;
 using FootballBooking.Application.Reports;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
+using FootballBooking.Tests.Integration;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,6 +26,8 @@ public sealed class ResponsiveUiTests
     [Fact]
     public async Task AccountSidebar_RendersAllSixTabsInWrappingGridFor390pxMobile()
     {
+        // /account/help reads the real database, so this test cannot rely on an earlier one having created it.
+        await (await MySqlTestDatabase.CreateCleanContextAsync()).DisposeAsync();
         await using var factory = CreateFactory(ApplicationRoles.Customer);
         using var client = factory.CreateClient();
 
