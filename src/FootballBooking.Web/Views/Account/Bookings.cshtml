@@ -11,6 +11,7 @@
     <p class="fb-account-kicker">Quản lý lịch đặt</p>
     <h2 class="fb-account-section-title mt-1">Lịch đặt sân</h2>
     <p class="mt-2 text-sm text-muted">Chỉ hiển thị booking thuộc tài khoản đã xác minh của bạn. Booking vãng lai cần tra cứu riêng.</p>
+    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 50 lượt đặt sân gần nhất.</p>
     <div class="mt-3 flex flex-wrap gap-2">
         <a class="fb-button fb-button-primary" href="/account/recurring/create">Đặt sân định kỳ</a>
         <a class="fb-button fb-button-secondary" href="/account/recurring">Chuỗi định kỳ của tôi</a>
@@ -63,7 +64,7 @@
                             }
                             @if (canCancel)
                             {
-                                <form method="post" action="/booking/@booking.BookingCode/cancel" onsubmit="return confirm('Xác nhận gửi yêu cầu hủy booking này?');">
+                                <form method="post" action="/booking/@booking.BookingCode/cancel" data-confirm-trigger="Gửi yêu cầu hủy lượt đặt sân này?">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="customerPhone" value="@booking.CustomerPhone" />
                                     <input type="hidden" name="cancellationReason" value="Khách hàng yêu cầu hủy trong lịch sử tài khoản" />

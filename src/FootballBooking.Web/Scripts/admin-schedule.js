@@ -59,6 +59,7 @@ if (calendarElement) {
     slotMinTime: "06:00:00",
     slotMaxTime: "23:30:00",
     slotDuration: "00:30:00",
+    slotEventOverlap: false,
     height: "auto",
     expandRows: true,
     windowResize: () => {
@@ -94,7 +95,10 @@ if (calendarElement) {
       const prefix = props.fieldName ? props.fieldName + " · " : "";
       const name = info.event.title.startsWith(prefix) ? info.event.title.slice(prefix.length) : info.event.title;
       const body = document.createElement("div");
-      body.className = "fb-schedule-event-content";
+      const duration = info.event.start && info.event.end ? info.event.end - info.event.start : 0;
+      body.className = "fb-schedule-event-content" + (duration > 0 && duration <= 3600000 ? " fb-schedule-event-short" : "");
+      const full = document.createElement("div");
+      full.className = "fb-schedule-event-full";
       const time = document.createElement("span");
       time.className = "fb-schedule-event-time";
       time.textContent = info.timeText;
@@ -104,7 +108,23 @@ if (calendarElement) {
       const detail = document.createElement("span");
       detail.className = "fb-schedule-event-detail";
       detail.textContent = [props.fieldName, props.status].filter(Boolean).join(" · ");
-      body.append(time, customer, detail);
+      full.append(time, customer, detail);
+      const compact = document.createElement("div");
+      compact.className = "fb-schedule-event-compact";
+      const startText = info.timeText.match(/\d{1,2}:\d{2}/)?.[0] || info.timeText;
+      const compactTime = document.createElement("span");
+      compactTime.textContent = startText;
+      const compactField = document.createElement("strong");
+      compactField.textContent = props.fieldName || name;
+      compact.append(compactTime, compactField);
+      const timeOnly = document.createElement("span");
+      timeOnly.className = "fb-schedule-event-time-only";
+      timeOnly.textContent = startText;
+      const marker = document.createElement("span");
+      marker.className = "fb-schedule-event-marker";
+      marker.textContent = "●";
+      marker.setAttribute("aria-hidden", "true");
+      body.append(full, compact, timeOnly, marker);
       return { domNodes: [body] };
     },
     events: (info, successCallback, failureCallback) => {
@@ -176,9 +196,23 @@ if (calendarElement) {
         .join(" | ");
       if (details) {
         info.el.setAttribute("title", details);
+        info.el.setAttribute("aria-label", details);
       }
     },
   });
 
   calendar.render();
+  if (typeof ResizeObserver !== "undefined") {
+    let lastWidth = 0;
+    let frame = 0;
+    const observer = new ResizeObserver(entries => {
+      const width = Math.round(entries[0]?.contentRect.width || 0);
+      if (!width || width === lastWidth) return;
+      lastWidth = width;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => calendar.updateSize());
+    });
+    observer.observe(calendarElement);
+    window.addEventListener("pagehide", () => { observer.disconnect(); cancelAnimationFrame(frame); }, { once: true });
+  }
 }

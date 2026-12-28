@@ -6,7 +6,6 @@
 
 
 <div class="fb4c-list-page space-y-6">
-    <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
     <div class="fb4c-page-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-semibold text-ink">Lịch đặt sân</h1>
@@ -44,6 +43,7 @@
             <button class="fb-button fb-button-secondary w-full" type="submit">Lọc danh sách</button>
         </div>
     </form>
+    <p class="text-sm text-muted">Danh sách hiển thị tối đa 100 lượt đặt sân theo bộ lọc hiện tại.</p>
 
     <section class="fb-card overflow-hidden">
         @if (Model.Bookings.Count == 0)

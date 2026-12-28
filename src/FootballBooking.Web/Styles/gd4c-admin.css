@@ -5,7 +5,7 @@
   .fb4c-admin-body { background:#f5f8f6; color:#172a20; }
   .fb4c-admin-shell { width:100%; max-width:100%; }
   .fb4c-admin-workspace { min-width:0; max-width:100%; background:radial-gradient(circle at 90% 2%,#eaf5ee 0%,transparent 20%),#f6f8f7; }
-  .fb4c-admin-content { width:100%; max-width:1280px; min-width:0; margin-inline:auto; padding-inline:1.25rem; padding-bottom:4.5rem; }
+  .fb4c-admin-content { width:100%; max-width:none; min-width:0; margin-inline:auto; padding-inline:1.25rem; padding-bottom:4.5rem; }
   .fb4c-skip-link { position:fixed; top:-100px; left:16px; z-index:200; padding:.7rem 1rem; border-radius:.6rem; background:#0f5132; color:#fff; }
   .fb4c-skip-link:focus { top:12px; }
   .fb4c-sidebar { overflow-y:auto; scrollbar-width:thin; border-color:#e3eae5; box-shadow:2px 0 16px rgba(13,54,30,.025); }
@@ -25,7 +25,7 @@
   .fb4c-today { align-items:center; gap:.45rem; padding:.55rem .72rem; border-radius:.65rem; background:#f3f7f4; white-space:nowrap; }
   .fb4c-site-link { min-height:2.4rem; align-items:center; border-radius:.65rem; padding:.5rem .8rem; color:#226840; transition:background .15s ease; }
   .fb4c-site-link:hover { background:#e9f6ed; }
-  .fb4c-user-chip { max-width:11rem; padding:.55rem .75rem; background:#eef7f0; border:1px solid #dbece0; border-radius:999px; }
+  .fb4c-user-chip { max-width:20rem; padding:.55rem .75rem; background:#eef7f0; border:1px solid #dbece0; border-radius:999px; }
   .fb4c-admin-content > .space-y-5, .fb4c-admin-content > .space-y-6 { min-width:0; }
   .fb4c-admin-content .fb-card { min-width:0; border-color:#e1e9e3; border-radius:1rem; box-shadow:0 8px 28px rgba(11,42,24,.045); }
   .fb4c-admin-content :is(h1,h2) { letter-spacing:-.022em; }
@@ -33,27 +33,26 @@
   .fb4c-admin-content .fb-input { min-height:2.65rem; min-width:0; max-width:100%; border-radius:.7rem; border-color:#d9e5dd; }
   .fb4c-admin-content :is(.fb-button-primary,.fb-button-secondary,.fb-button-danger) { border-radius:.68rem; }
   .fb4c-admin-content :is(.fb-button,.fb-input):focus-visible { outline-color:#16803d; }
-  .fb4c-admin-content :is(form,section,article,div) { max-width:100%; }
   .fb4c-admin-content .overflow-x-auto { overscroll-behavior-inline:contain; scrollbar-width:thin; scrollbar-color:#c0d3c5 transparent; }
-  .fb4c-admin-content .overflow-x-auto > table { width:100%; min-width:710px; border-collapse:separate; border-spacing:0; }
-  .fb4c-admin-content .overflow-x-auto > table th { white-space:nowrap; color:#64776a; letter-spacing:.035em; font-size:.69rem; font-weight:750; text-transform:uppercase; padding:.85rem .9rem; background:#f9fbf9; text-align:left; }
-  .fb4c-admin-content .overflow-x-auto > table th.text-right { text-align:right; }
-  .fb4c-admin-content .overflow-x-auto > table td { vertical-align:middle; padding:.85rem .9rem; border-bottom:1px solid #edf1ee; }
-  .fb4c-admin-content .overflow-x-auto > table td:last-child { white-space:nowrap; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table { width:100%; border-collapse:separate; border-spacing:0; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table th { white-space:nowrap; color:#64776a; letter-spacing:.035em; font-size:.69rem; font-weight:750; text-transform:uppercase; padding:.85rem .9rem; background:#f9fbf9; text-align:left; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table th.text-right { text-align:right; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table td { vertical-align:middle; padding:.85rem .9rem; border-bottom:1px solid #edf1ee; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table td:last-child { white-space:nowrap; }
   .fb4c-money { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .fb4c-actions-cell { position:sticky; right:0; z-index:2; background:#fff; white-space:nowrap; text-align:right; box-shadow:-6px 0 12px -8px rgba(15,23,42,.14); }
-  .fb4c-admin-content .overflow-x-auto > table th.fb4c-actions-cell { background:#f9fbf9; z-index:3; }
-  .fb4c-admin-content .overflow-x-auto > table tbody tr:hover td.fb4c-actions-cell { background:#f8fcf9; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table th.fb4c-actions-cell { background:#f9fbf9; z-index:3; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table tbody tr:hover td.fb4c-actions-cell { background:#f8fcf9; }
   .fb4c-staff-table th, .fb4c-staff-table td { padding:.7rem .6rem !important; font-size:.82rem; }
   .fb4c-staff-table { min-width:960px !important; }
-  .fb4c-admin-content .overflow-x-auto > table tbody tr:last-child td { border-bottom:0; }
-  .fb4c-admin-content .overflow-x-auto > table tbody tr:hover { background:#f8fcf9; }
-  .fb4c-admin-content .overflow-x-auto > table a { text-underline-offset:3px; }
-  .fb4c-admin-content .overflow-x-auto > table input { min-width:7rem; }
-  .fb4c-admin-content .overflow-x-auto > table form { display:inline-flex; min-width:0; width:auto; }
-  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table form { display:flex; min-width:21rem; width:100%; }
-  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table form input[name='externalReference'] { min-width:12rem; }
-  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table form input[name='receivedAmount'] { min-width:8rem; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table tbody tr:last-child td { border-bottom:0; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table tbody tr:hover { background:#f8fcf9; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table a { text-underline-offset:3px; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table input { min-width:7rem; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table form { display:inline-flex; min-width:0; width:auto; }
+  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table.fb-table form { display:flex; min-width:21rem; width:100%; }
+  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table.fb-table form input[name='externalReference'] { min-width:12rem; }
+  .fb4c-admin-content .fb4c-reconciliation-panel .overflow-x-auto > table.fb-table form input[name='receivedAmount'] { min-width:8rem; }
   .fb4c-admin-content .fb4c-table-hint { margin-top:.75rem; color:#64776a; font-size:.76rem; }
   .fb4c-page-heading { padding:.25rem 0 .5rem; }
   .fb4c-filter-panel { border:1px solid #dfeae2 !important; background:#fff; }
@@ -78,7 +77,6 @@
   .fb4c-dashboard .fb-card h2 { font-size:1rem; letter-spacing:-.025em; }
   .fb4c-dashboard canvas { max-width:100%; }
   .fb4c-schedule .fb4c-schedule-card { background:linear-gradient(120deg,#fff,#f7fbf8); }
-  .fb4c-calendar-card { overflow:hidden; }
   .fb4c-calendar-error { margin-bottom:1rem; padding:.85rem 1rem; border:1px solid #e9aaaa; border-radius:.65rem; background:#fff3f3; font-size:.85rem; color:#a32929; }
   .fb4c-calendar-error[hidden] { display:none; }
   .fb4c-schedule-legend { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
@@ -91,12 +89,10 @@
   .fb4c-calendar-card .fc .fc-col-header-cell { padding:.4rem .1rem; }
   .fb4c-calendar-card .fc .fc-timegrid-event { border-radius:.55rem; padding:.16rem; }
   .fb4c-calendar-card .fc .fc-daygrid-event { border-radius:.45rem; }
-  .fb4c-calendar-card .fc .fc-timegrid-axis { width:3.9rem; }
   .fb4c-ops-panel .fb-card { padding:1.2rem; }
   .fb4c-ops-panel .fb-card + .fb-card { margin-top:1rem; }
 }
 @media(max-width:1199px) {
-  .fb4c-admin-content .overflow-x-auto > table { min-width:690px; }
   .fb4c-schedule .fb4c-ops-panel { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); align-items:start; }
 }
 @media(max-width:1023px) {
@@ -108,8 +104,7 @@
   .fb4c-admin-content { padding-inline:.85rem; padding-top:1rem; }
   .fb4c-topbar-inner { padding-inline:.85rem; }
   .fb4c-admin-content .fb-card { box-shadow:0 3px 15px rgba(10,47,28,.04); }
-  .fb4c-admin-content .overflow-x-auto > table { min-width:680px; }
-  .fb4c-admin-content .overflow-x-auto > table.fb4c-responsive-table { min-width:0 !important; width:100%; display:block; }
+  .fb4c-admin-content .overflow-x-auto > table.fb-table.fb4c-responsive-table { min-width:0 !important; width:100%; display:block; }
   .fb4c-responsive-table thead { display:none; }
   .fb4c-responsive-table tbody { display:flex; flex-direction:column; gap:.75rem; padding:.75rem; background:#f6f8f7; }
   .fb4c-responsive-table tr { display:block; background:#fff; border:1px solid #e1e9e3; border-radius:.85rem; padding:.25rem .85rem; box-shadow:0 2px 10px rgba(11,42,24,.04); }
@@ -119,21 +114,17 @@
   .fb4c-responsive-table td.fb4c-actions-cell { position:static; box-shadow:none; background:transparent !important; border-bottom:0; padding-top:.7rem !important; justify-content:flex-end; }
   .fb4c-responsive-table td.fb4c-actions-cell::before { display:none; }
   .fb4c-responsive-table td:last-child { border-bottom:0; }
-  .fb4c-admin-content .fb4c-page-heading .fb-button { width:100%; }
-  .fb4c-schedule .fb4c-schedule-card > form { grid-template-columns:1fr; }
   .fb4c-calendar-card { padding:1rem; }
   .fb4c-calendar-card .fc .fc-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; }
   .fb4c-calendar-card .fc .fc-toolbar-chunk:nth-child(2) { flex-basis:100%; order:-1; }
   .fb4c-calendar-card .fc .fc-toolbar-title { font-size:1rem; }
   .fb4c-calendar-card .fc .fc-button { font-size:.76rem; padding:.43rem .55rem; }
-  .fb4c-calendar-card .fc .fc-timegrid-axis { width:3.2rem; }
   .fb4c-schedule .fb4c-ops-panel { grid-template-columns:1fr; }
   .fb4c-metric { min-height:8rem; padding:1rem; }
 }
 @media(max-width:420px) {
   .fb4c-topbar-eyebrow { display:none; }
   .fb4c-site-link { display:none; }
-  .fb4c-admin-content .fb-button { min-height:2.55rem; }
   .fb4c-calendar-card .fc .fc-toolbar-chunk { max-width:100%; }
   .fb4c-calendar-card .fc .fc-button { padding-inline:.4rem; }
 }
@@ -147,9 +138,38 @@
 .fb-calendar-event-success { background-color:#dcfce7; border-color:#16a34a; color:#14532d; }
 .fb-calendar-event-danger { background-color:#fee2e2; border-color:#dc2626; color:#7f1d1d; }
 .fb-calendar-event-neutral { background-color:#e2e8f0; border-color:#64748b; color:#334155; }
-.fc .fc-bg-event.fb-calendar-event-neutral { opacity:1; }
-.fb-schedule-event-content { display:flex; flex-direction:column; min-width:0; line-height:1.2; padding:2px; overflow:hidden; }
+.fb4c-calendar-card .fc .fc-bg-event.fb-calendar-event-neutral { opacity:1; }
+.fb-schedule-event-content { display:flex; flex-direction:column; min-width:0; line-height:1.2; padding:2px; }
 .fb-schedule-event-time { font-size:.7rem; }
 .fb-schedule-event-name { overflow-wrap:anywhere; font-size:.8rem; }
 .fb-schedule-event-detail { font-size:.68rem; opacity:.9; }
 @media (max-width:767px) { .fb-schedule-event-detail { display:none; } }
+
+.fb4c-calendar-card { min-width:0; }
+.fb4c-calendar-card #admin-schedule-calendar { overflow:visible; }
+.fb4c-calendar-card :is(.fc-timegrid-event, .fc-daygrid-event) { min-width:0; container-type:inline-size; }
+.fb4c-calendar-card .fb-schedule-event-content { width:100%; min-width:0; }
+.fb-schedule-event-full, .fb-schedule-event-compact { display:flex; flex-direction:column; }
+.fb-schedule-event-compact, .fb-schedule-event-time-only, .fb-schedule-event-marker { display:none; }
+.fb-schedule-event-short .fb-schedule-event-full { display:none; }
+.fb-schedule-event-short .fb-schedule-event-compact { display:flex; }
+.fc-daygrid-event .fb-schedule-event-full { display:none; }
+.fc-daygrid-event .fb-schedule-event-compact { display:flex; flex-direction:row; flex-wrap:wrap; gap:.25rem; }
+@container (max-width: 150px) {
+  .fb-schedule-event-full { display:none; }
+  .fb-schedule-event-compact { display:flex; }
+}
+@container (max-width: 90px) {
+  .fb-schedule-event-full, .fb-schedule-event-compact, .fb-schedule-event-short .fb-schedule-event-compact,
+  .fc-daygrid-event .fb-schedule-event-compact { display:none; }
+  .fb-schedule-event-time-only { display:block; }
+}
+@container (max-width: 46px) {
+  .fb-schedule-event-time-only { display:block; font-size:.7rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .fb-schedule-event-content { padding-inline:0; }
+}
+@container (max-width: 27px) {
+  .fb-schedule-event-time-only { display:none; }
+  .fb-schedule-event-marker { display:block; }
+}
+.fb4c-calendar-card .fc .fc-timegrid-event { padding-inline:0; }

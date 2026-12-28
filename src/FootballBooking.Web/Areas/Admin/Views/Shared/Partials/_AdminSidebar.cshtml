@@ -8,8 +8,8 @@
         new { Group = "Vận hành", Label = "Lịch đặt sân", Url = "/admin/bookings", Icon = "clipboard-document-list", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManageSchedule) },
         new { Group = "Vận hành", Label = "Thanh toán", Url = "/admin/payments", Icon = "credit-card", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManagePayments) },
         new { Group = "Danh mục", Label = "Quản lý sân", Url = "/admin/fields", Icon = "building-office", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManageCatalog) },
-        new { Group = "Danh mục", Label = "Phân khu sân", Url = "/admin/zones", Icon = "building-office", Visible = isOwner },
-        new { Group = "Danh mục", Label = "Dịch vụ", Url = "/admin/services", Icon = "clipboard-document-list", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManageCatalog) },
+        new { Group = "Danh mục", Label = "Phân khu sân", Url = "/admin/zones", Icon = "map-pin", Visible = isOwner },
+        new { Group = "Danh mục", Label = "Dịch vụ", Url = "/admin/services", Icon = "wrench-screwdriver", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManageCatalog) },
         new { Group = "Danh mục", Label = "Khuyến mãi", Url = "/admin/promotions", Icon = "tag", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ManageCatalog) },
         new { Group = "Phân tích & nhân sự", Label = "Báo cáo", Url = "/admin/reports", Icon = "chart-bar", Visible = StaffPermissions.HasPermission(User, StaffPermissions.ViewReports) },
         new { Group = "Phân tích & nhân sự", Label = "Nhân viên & Lương", Url = "/admin/staff", Icon = "users", Visible = isOwner }
@@ -17,10 +17,14 @@
     var groups = new[] { "Vận hành", "Danh mục", "Phân tích & nhân sự" };
     var currentPath = Context.Request.Path.Value ?? string.Empty;
 }
-<aside class="fb4c-sidebar hidden h-screen w-64 shrink-0 border-r border-line bg-white lg:sticky lg:top-0 lg:block">
+<aside id="admin-desktop-sidebar" class="fb4c-sidebar hidden h-screen w-64 shrink-0 border-r border-line bg-white lg:sticky lg:top-0 lg:block">
     <div class="fb4c-sidebar-brand flex h-16 items-center border-b border-line px-4">
         <partial name="~/Views/Shared/Partials/_BrandLogo.cshtml" />
     </div>
+    <button class="fb4c-sidebar-toggle fb-button fb-button-secondary" type="button" aria-controls="admin-desktop-sidebar" aria-expanded="false" aria-label="Mở rộng menu quản trị" title="Mở rộng menu quản trị" data-sidebar-toggle>
+        <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel("menu")' />
+        <span>Menu quản trị</span>
+    </button>
     <div class="fb4c-sidebar-intro">QUẢN TRỊ VẬN HÀNH</div>
     <nav class="fb4c-sidebar-nav" aria-label="Điều hướng quản trị">
         @foreach (var group in groups)
@@ -32,7 +36,7 @@
                 {
                     var active = currentPath.Equals(item.Url, StringComparison.OrdinalIgnoreCase)
                         || currentPath.StartsWith(item.Url + "/", StringComparison.OrdinalIgnoreCase);
-                    <a class="fb4c-nav-link @(active ? "fb4c-nav-link-current" : "")" href="@item.Url" aria-current="@(active ? "page" : null)">
+                    <a class="fb4c-nav-link @(active ? "fb4c-nav-link-current" : "")" href="@item.Url" title="@item.Label" aria-label="@item.Label" aria-current="@(active ? "page" : null)">
                         <partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model="new HeroIconViewModel(item.Icon)" />
                         <span>@item.Label</span>
                     </a>
@@ -67,6 +71,7 @@
                     }
                 </div>
             }
+            <a class="fb4c-nav-link" href="/"><partial name="~/Views/Shared/Partials/_HeroIcon.cshtml" model='new HeroIconViewModel("home")' /><span>Xem website</span></a>
         </nav>
     </div>
 </div>

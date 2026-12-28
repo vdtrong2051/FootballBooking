@@ -8,17 +8,18 @@
     <p class="fb-account-kicker">Sổ ghi nhận</p>
     <h2 class="fb-account-section-title mt-1">Lịch sử thanh toán</h2>
     <p class="mt-2 text-sm text-muted">Chỉ những giao dịch đã được ghi nhận vào hệ thống. QR đang chờ không phải là bằng chứng đã nhận tiền.</p>
+    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 80 giao dịch gần nhất.</p>
     @if (Model.ReceivedPayments.Count == 0)
     {
         <div class="mt-5 rounded-lg bg-slate-50 p-5 text-sm text-muted">Chưa có giao dịch thanh toán nào được ghi nhận.</div>
     }
     else
     {
-        <div class="mt-5 overflow-x-auto"><table class="fb-table"><thead><tr><th>Mã đặt sân</th><th>Hình thức</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
+        <div class="mt-5 overflow-x-auto"><table class="fb-table fb-customer-table"><thead><tr><th>Mã đặt sân</th><th>Hình thức</th><th>Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
         <tbody class="divide-y divide-line">
             @foreach (var payment in Model.ReceivedPayments)
             {
-                <tr><td><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td>@BookingLabels.PaymentMethod(payment.Method)</td><td class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td>@BookingLabels.PaymentRecordStatus(payment.Status)</td><td class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
+                <tr><td data-label="Mã đặt sân"><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td data-label="Hình thức">@BookingLabels.PaymentMethod(payment.Method)</td><td data-label="Số tiền" class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td data-label="Trạng thái">@BookingLabels.PaymentRecordStatus(payment.Status)</td><td data-label="Thời gian" class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
             }
         </tbody></table></div>
     }
@@ -26,6 +27,7 @@
 <section class="fb-account-section">
     <h2 class="fb-account-section-title">Yêu cầu thanh toán</h2>
     <p class="mt-2 text-sm text-muted">Các lần tạo hướng dẫn thanh toán từ GĐ2, bao gồm giao dịch chưa xác nhận và cần đối soát.</p>
+    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 80 yêu cầu gần nhất.</p>
     @if (Model.Attempts.Count == 0)
     {
         <p class="mt-4 rounded-lg bg-slate-50 p-5 text-sm text-muted">Bạn chưa tạo yêu cầu thanh toán nào.</p>

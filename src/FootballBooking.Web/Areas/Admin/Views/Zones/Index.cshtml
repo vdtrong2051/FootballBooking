@@ -4,7 +4,7 @@
     ViewData["Title"] = "Quản lý phân khu";
     var failedForm = ViewData["FailedZoneForm"] as FieldZoneEditorCommand;
     var failedZoneId = failedForm?.Id ?? ViewData["FailedZoneId"] as Guid?;
-    var errorMessage = ViewData["ErrorMessage"] as string ?? TempData["ErrorMessage"] as string;
+    var errorMessage = ViewData["ErrorMessage"] as string;
     var createFailed = failedForm is not null && failedForm.Id is null;
 }
 <div class="mx-auto w-full max-w-5xl space-y-6">
@@ -15,11 +15,6 @@
         </div>
         <a href="/admin/fields" class="fb-button fb-button-secondary">Danh sách sân</a>
     </div>
-
-    @if (TempData["SuccessMessage"] is string success)
-    {
-        <div class="rounded-ui border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800" role="status">@success</div>
-    }
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -75,10 +70,10 @@
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="Id" value="@zone.Id" />
                     <input type="hidden" name="IsActive" value="@(zone.IsActive ? "true" : "false")" />
-                    <div><label class="fb-label">Mã khu</label><input class="fb-input" name="Code" value="@codeVal" required maxlength="20" /></div>
-                    <div><label class="fb-label">Tên khu</label><input class="fb-input" name="Name" value="@nameVal" required maxlength="100" /></div>
-                    <div><label class="fb-label">Mô tả</label><input class="fb-input" name="Description" value="@descVal" maxlength="500" /></div>
-                    <div><label class="fb-label">Thứ tự</label><input class="fb-input" name="SortOrder" type="number" min="0" max="10000" value="@sortVal" /></div>
+                    <div><label class="fb-label" for="zone-@(zone.Id)-Code">Mã khu</label><input class="fb-input" id="zone-@(zone.Id)-Code" name="Code" value="@codeVal" required maxlength="20" /></div>
+                    <div><label class="fb-label" for="zone-@(zone.Id)-Name">Tên khu</label><input class="fb-input" id="zone-@(zone.Id)-Name" name="Name" value="@nameVal" required maxlength="100" /></div>
+                    <div><label class="fb-label" for="zone-@(zone.Id)-Description">Mô tả</label><input class="fb-input" id="zone-@(zone.Id)-Description" name="Description" value="@descVal" maxlength="500" /></div>
+                    <div><label class="fb-label" for="zone-@(zone.Id)-SortOrder">Thứ tự</label><input class="fb-input" id="zone-@(zone.Id)-SortOrder" name="SortOrder" type="number" min="0" max="10000" value="@sortVal" /></div>
                     <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3 pt-1">
                         <p class="text-sm text-muted">
                             @zone.TotalFields sân · @zone.ActiveFields sân đang hoạt động · @(zone.IsActive ? "Đang nhận đặt" : "Ngừng nhận đặt mới")

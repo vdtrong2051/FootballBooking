@@ -37,18 +37,9 @@
 }
 
 <div class="space-y-5">
-    @if (TempData["SuccessMessage"] is string success)
-    {
-        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel("Thành công", success, "success")' />
-    }
-    @if (TempData["ErrorMessage"] is string error)
-    {
-        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel("Chưa lưu được", error, "danger")' />
-    }
-
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h2 class="text-2xl font-semibold text-ink">@Model.Name</h2>
+            <h1 class="text-2xl font-semibold text-ink">@Model.Name</h1>
             <p class="mt-1 text-sm text-muted">@Model.Code · @Model.FieldType · @StatusLabel(Model.Status)</p>
         </div>
         <div class="flex flex-wrap gap-2">

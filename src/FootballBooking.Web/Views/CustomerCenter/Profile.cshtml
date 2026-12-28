@@ -8,10 +8,6 @@
     <p class="fb-account-kicker">Thông tin cá nhân</p>
     <h2 class="fb-account-section-title mt-1">Hồ sơ của bạn</h2>
     <p class="mt-2 text-sm text-muted">Thông tin xác thực được giữ riêng, không dùng số điện thoại để tự nhận booking của người khác.</p>
-    @if (TempData["SuccessMessage"] is string message)
-    {
-        <p class="mt-4 rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-800" role="status">@message</p>
-    }
     <form action="/account/profile" method="post" class="mt-6 max-w-xl space-y-5">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="text-sm text-red-700"></div>

@@ -22,7 +22,7 @@
     @Html.AntiForgeryToken()
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h2 class="text-2xl font-semibold text-ink">@ViewData["Title"]</h2>
+            <h1 class="text-2xl font-semibold text-ink">@ViewData["Title"]</h1>
             <p class="mt-1 text-sm text-muted">Cập nhật dữ liệu sân, giờ hoạt động và bảng giá. Chưa triển khai upload ảnh trong lát này.</p>
         </div>
         <div class="flex gap-2">
@@ -103,22 +103,22 @@
             @for (var i = 0; i < Model.PricingRules.Count; i++)
             {
                 <div class="grid gap-3 rounded-ui border border-line p-3 lg:grid-cols-4">
-                    <div><label class="fb-label">Tên giá</label><input class="fb-input" name="PricingRules[@i].Name" value="@Model.PricingRules[i].Name" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__Name">Tên giá</label><input class="fb-input" id="PricingRules_@(i)__Name" name="PricingRules[@i].Name" value="@Model.PricingRules[i].Name" /></div>
                     <div>
-                        <label class="fb-label">Loại giá</label>
-                        <select class="fb-input" name="PricingRules[@i].RuleType">
+                        <label class="fb-label" for="PricingRules_@(i)__RuleType">Loại giá</label>
+                        <select class="fb-input" id="PricingRules_@(i)__RuleType" name="PricingRules[@i].RuleType">
                             <option value="Weekday" selected="@(Model.PricingRules[i].RuleType == PricingRuleType.Weekday)">Ngày thường</option>
                             <option value="Weekend" selected="@(Model.PricingRules[i].RuleType == PricingRuleType.Weekend)">Cuối tuần</option>
                             <option value="SpecificDate" selected="@(Model.PricingRules[i].RuleType == PricingRuleType.SpecificDate)">Ngày cụ thể</option>
                             <option value="SpecialRange" selected="@(Model.PricingRules[i].RuleType == PricingRuleType.SpecialRange)">Khoảng đặc biệt</option>
                         </select>
                     </div>
-                    <div><label class="fb-label">Bắt đầu hiệu lực</label><input class="fb-input" name="PricingRules[@i].EffectiveFrom" type="date" value="@DateValue(Model.PricingRules[i].EffectiveFrom)" /></div>
-                    <div><label class="fb-label">Kết thúc</label><input class="fb-input" name="PricingRules[@i].EffectiveTo" type="date" value="@DateValue(Model.PricingRules[i].EffectiveTo)" /></div>
-                    <div><label class="fb-label">Từ phút</label><input class="fb-input" name="PricingRules[@i].StartMinute" type="number" value="@Model.PricingRules[i].StartMinute" /></div>
-                    <div><label class="fb-label">Đến phút</label><input class="fb-input" name="PricingRules[@i].EndMinute" type="number" value="@Model.PricingRules[i].EndMinute" /></div>
-                    <div><label class="fb-label">Giá mỗi giờ</label><input class="fb-input" name="PricingRules[@i].PricePerHour" type="number" value="@Model.PricingRules[i].PricePerHour" /></div>
-                    <div><label class="fb-label">Ưu tiên</label><input class="fb-input" name="PricingRules[@i].Priority" type="number" value="@Model.PricingRules[i].Priority" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveFrom">Bắt đầu hiệu lực</label><input class="fb-input" id="PricingRules_@(i)__EffectiveFrom" name="PricingRules[@i].EffectiveFrom" type="date" value="@DateValue(Model.PricingRules[i].EffectiveFrom)" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__EffectiveTo">Kết thúc</label><input class="fb-input" id="PricingRules_@(i)__EffectiveTo" name="PricingRules[@i].EffectiveTo" type="date" value="@DateValue(Model.PricingRules[i].EffectiveTo)" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__StartMinute">Từ phút</label><input class="fb-input" id="PricingRules_@(i)__StartMinute" name="PricingRules[@i].StartMinute" type="number" value="@Model.PricingRules[i].StartMinute" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__EndMinute">Đến phút</label><input class="fb-input" id="PricingRules_@(i)__EndMinute" name="PricingRules[@i].EndMinute" type="number" value="@Model.PricingRules[i].EndMinute" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__PricePerHour">Giá mỗi giờ</label><input class="fb-input" id="PricingRules_@(i)__PricePerHour" name="PricingRules[@i].PricePerHour" type="number" value="@Model.PricingRules[i].PricePerHour" /></div>
+                    <div><label class="fb-label" for="PricingRules_@(i)__Priority">Ưu tiên</label><input class="fb-input" id="PricingRules_@(i)__Priority" name="PricingRules[@i].Priority" type="number" value="@Model.PricingRules[i].Priority" /></div>
                     <input name="PricingRules[@i].IsActive" type="hidden" value="true" />
                 </div>
             }
