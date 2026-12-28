@@ -13,6 +13,7 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var shouldSeedDevelopmentData = args.Any(arg => arg.Equals("--seed-development-data", StringComparison.OrdinalIgnoreCase));
+var shouldSeedLocalDemoCustomer = args.Any(arg => arg.Equals("--seed-local-demo-customer", StringComparison.OrdinalIgnoreCase));
 
 builder.UsePlatformPort();
 var behindProxy = builder.Configuration.IsBehindProxy();
@@ -98,6 +99,69 @@ if (shouldSeedDevelopmentData)
     await seedScope.ServiceProvider.GetRequiredService<DevelopmentCommerceSeeder>().SeedAsync();
     await seedScope.ServiceProvider.GetRequiredService<DevelopmentOperationsSeeder>().SeedAsync();
     return;
+}
+
+if (shouldSeedLocalDemoCustomer)
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("Chỉ được tạo tài khoản Customer demo cục bộ khi môi trường là Development.");
+    }
+
+    var demoEmail = app.Configuration["DemoCustomer:Email"]?.Trim();
+    var demoPhone = VietnamPhone.Normalize(app.Configuration["DemoCustomer:Phone"]);
+    var demoPassword = app.Configuration["DemoCustomer:Password"];
+    var demoName = app.Configuration["DemoCustomer:FullName"]?.Trim() ?? "Khách hàng Demo";
+    if (string.IsNullOrWhiteSpace(demoEmail) || demoPhone is null || string.IsNullOrWhiteSpace(demoPassword))
+    {
+        throw new InvalidOperationException("Cần cung cấp DemoCustomer__Email, DemoCustomer__Phone và DemoCustomer__Password qua biến môi trường hoặc User Secrets.");
+    }
+
+    using var demoScope = app.Services.CreateScope();
+    var userManager = demoScope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+    var roleManager = demoScope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<Microsoft.AspNetCore.Identity.IdentityRole<Guid>>>();
+    if (!await roleManager.RoleExistsAsync(ApplicationRoles.Customer))
+        await roleManager.CreateAsync(new Microsoft.AspNetCore.Identity.IdentityRole<Guid>(ApplicationRoles.Customer));
+
+    var existing = await userManager.FindByEmailAsync(demoEmail);
+    if (existing is null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var customer = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = demoEmail,
+            Email = demoEmail,
+            PhoneNumber = demoPhone,
+            FullName = demoName,
+            EmailConfirmed = true,
+            PhoneNumberConfirmed = true,
+            AccountStatus = FootballBooking.Domain.Users.AccountStatus.Active,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+        var created = await userManager.CreateAsync(customer, demoPassword);
+        if (!created.Succeeded)
+            throw new InvalidOperationException("Không thể tạo tài khoản demo cục bộ.");
+        await userManager.AddToRoleAsync(customer, ApplicationRoles.Customer);
+        await userManager.AddLoginAsync(customer, new Microsoft.AspNetCore.Identity.UserLoginInfo("FootballBooking.Phone", demoPhone, "Local dev synthetic customer"));
+        app.Logger.LogInformation("Đã tạo tài khoản Customer demo cục bộ (email đã ẩn khỏi log mặc định).");
+    }
+    else
+    {
+        app.Logger.LogInformation("Tài khoản Customer demo cục bộ đã tồn tại; không thay đổi dữ liệu.");
+    }
+    return;
+}
+
+var smsSender = app.Services.GetRequiredService<IPhoneSmsSender>();
+if (smsSender.IsDemoAlertMode)
+{
+    app.Logger.LogWarning("SMS mode = DemoAlert (DEMO ONLY). OTP codes are delivered solely via isolated session alert() — do NOT enable on real customer data.");
+}
+else if (!smsSender.IsConfigured)
+{
+    app.Logger.LogWarning("SMS provider is disabled or incomplete (Sms:Provider). OTP registration, phone change, and guest OTP flows will fail closed until configured.");
 }
 
 var payments = app.Services.GetRequiredService<PaymentOptions>();

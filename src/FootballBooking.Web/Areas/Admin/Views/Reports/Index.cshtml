@@ -148,7 +148,7 @@
                                 <td class="font-medium">@item.FieldName</td>
                                 <td>@FormatHours(item.UsedMinutes)</td>
                                 <td>@FormatHours(item.AvailableMinutes)</td>
-                                <td class="font-semibold text-ink">@item.UtilizationPercent.ToString("0.#")%</td>
+                                <td class="font-semibold text-ink">@VietnameseDisplay.Percentage((long)Math.Round(item.UtilizationPercent * 100m))</td>
                             </tr>
                         }
                     </tbody>
@@ -171,5 +171,5 @@
 }
 
 @functions {
-    private static string FormatHours(int minutes) => $"{minutes / 60m:0.#} giờ";
+    private static string FormatHours(int minutes) => VietnameseDisplay.Hours(minutes);
 }

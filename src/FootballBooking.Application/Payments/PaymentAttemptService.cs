@@ -96,6 +96,21 @@ public sealed class PaymentAttemptService(
             .ToArray();
     }
 
+    public async Task<PagedResult<PaymentAttemptDto>> ListRecentPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+        var paged = await store.ListRecentAttemptsPagedAsync(safePage, safeSize, ct);
+        return new PagedResult<PaymentAttemptDto>(
+            paged.Items.Select(row => ToDto(row.Attempt, row.BookingCode)).ToArray(),
+            paged.Page,
+            paged.PageSize,
+            paged.TotalCount);
+    }
+
     /// <summary>Must be invoked only after trusted manual verification or authenticated demo webhook.</summary>
     public async Task<PaymentAttemptResult> ConfirmAsync(Guid attemptId, string reference,
         long receivedAmount, Guid? actorId, CancellationToken ct = default)

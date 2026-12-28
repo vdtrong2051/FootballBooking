@@ -48,6 +48,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var totalCount = Math.Max(1, monthBookings.Count);
         var utilization = CalculateUtilization(activeMonthBookings, fields, range);
         var averageUtilization = utilization.Count == 0 ? 0 : utilization.Average(item => item.UtilizationPercent);
+        var cancelNoShowPercent = Math.Round((cancelledCount + noShowCount) * 100m / totalCount, 1);
 
         var (periodRevenueLabel, periodRevenueNote) = ResolvePeriodRevenueHeader(range, isMonthDashboard);
 
@@ -57,9 +58,21 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             new SummaryMetricDto(periodRevenueLabel, VietnameseDisplay.Money(monthRevenue), periodRevenueNote, "info", "chart-bar"),
             new SummaryMetricDto("Lượt đặt hôm nay", todayBookings.Length.ToString(CultureInfo.InvariantCulture), $"{todayBookings.Count(booking => booking.Status == BookingStatus.PendingPayment)} lượt chờ thanh toán", "active", "calendar"),
             new SummaryMetricDto("Tiền còn thu", VietnameseDisplay.Money(outstandingAmount), $"{activeMonthBookings.Count(booking => RemainingAmount(booking) > 0)} lượt còn công nợ", "warning", "credit-card"),
-            new SummaryMetricDto("Tỷ lệ lấp đầy", $"{averageUtilization:0.#}%", "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
-            new SummaryMetricDto("Hủy và không đến", $"{(cancelledCount + noShowCount) * 100m / totalCount:0.#}%", $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
+            new SummaryMetricDto("Tỷ lệ lấp đầy", VietnameseDisplay.Percentage((long)Math.Round(averageUtilization * 100m)), "Tính theo giờ mở cửa đã cấu hình", "info", "clock"),
+            new SummaryMetricDto("Hủy và không đến", VietnameseDisplay.Percentage((long)Math.Round(cancelNoShowPercent * 100m)), $"{cancelledCount} hủy, {noShowCount} không đến", "danger", "exclamation-triangle")
         };
+
+        var currentMinute = GetBusinessCurrentMinute();
+        var upcomingWindow = isMonthDashboard
+            ? await store.ListBookingsAsync(today, today.AddDays(8), cancellationToken)
+            : monthBookings;
+        var upcomingBookings = upcomingWindow
+            .Where(booking => booking.Status is BookingStatus.PendingPayment or BookingStatus.Confirmed or BookingStatus.CheckedIn or BookingStatus.InProgress)
+            .Where(booking => booking.BookingDate > today || (booking.BookingDate == today && booking.StartMinute >= currentMinute))
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .Take(6)
+            .ToArray();
 
         return new OwnerDashboardDto(
             range,
@@ -67,12 +80,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             BuildDailyPoints(monthBookings, range),
             utilization,
             BuildPeakHours(activeMonthBookings),
-            activeMonthBookings
-                .Where(booking => booking.BookingDate >= today)
-                .OrderBy(booking => booking.BookingDate)
-                .ThenBy(booking => booking.StartMinute)
-                .Take(6)
-                .ToArray(),
+            upcomingBookings,
             activeMonthBookings
                 .Where(booking => RemainingAmount(booking) > 0)
                 .OrderByDescending(RemainingAmount)
@@ -179,9 +187,11 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
         var serviceTotal = activeBookings.Sum(booking => booking.ServiceAmount);
         var discountTotal = activeBookings.Sum(booking => booking.DiscountAmount);
         var cancellationFeeTotal = activeBookings.Sum(booking => booking.CancellationFeeAmount) + cancelledWithFee.Sum(booking => booking.CancellationFeeAmount);
-        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount);
+        var refundedTotal = activeBookings.Sum(booking => booking.RefundedAmount) + cancelledWithFee.Sum(booking => booking.RefundedAmount);
         var netPaidTotal = activeBookings.Sum(NetPaid) + cancelledWithFee.Sum(NetPaid);
-        var uncollectedTotal = Math.Max(0, courtTotal + serviceTotal - discountTotal + cancellationFeeTotal - refundedTotal - netPaidTotal);
+        // Reconcile bridge exactly: Court + Service - Discount + CancelFee - Refunded - RemainingBridge == NetPaid.
+        var bridgeBalance = courtTotal + serviceTotal - discountTotal + cancellationFeeTotal - refundedTotal;
+        var uncollectedTotal = bridgeBalance - netPaidTotal;
 
         var rawDeltas = new (string Label, long Delta, string Tone)[]
         {
@@ -190,7 +200,7 @@ public sealed class ReportService(IReportStore store, ISystemClock clock) : IRep
             ("Khuyến mãi", -discountTotal, "warning"),
             ("Phí hủy", cancellationFeeTotal, "active"),
             ("Hoàn trả", -refundedTotal, "danger"),
-            ("Còn phải thu", -uncollectedTotal, "warning")
+            (uncollectedTotal >= 0 ? "Còn phải thu" : "Chênh lệch thu phí hủy", -uncollectedTotal, uncollectedTotal >= 0 ? "warning" : "info")
         };
 
         var steps = new List<WaterfallStepDto>();

@@ -6,6 +6,7 @@ using FootballBooking.Domain.Users;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.ViewModels.Account;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,8 +21,11 @@ public sealed class CustomerCenterController(
     SignInManager<ApplicationUser> signIn,
     IBookingService bookings,
     ICustomerPaymentHistory paymentHistory,
-    PhoneChangeOtpService phoneChange) : Controller
+    PhoneChangeOtpService phoneChange,
+    IDataProtectionProvider? dataProtectionProvider = null) : Controller
 {
+    private const string DemoFlowPhoneChange = "change-phone-otp";
+
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
@@ -116,13 +120,15 @@ public sealed class CustomerCenterController(
             ModelState.AddModelError(nameof(model.CurrentPassword), "Mật khẩu hiện tại không chính xác.");
             return View(model);
         }
-        var started = await phoneChange.BeginAsync(user, model.NewPhone, ct);
-        if (!started.Success)
+        var started = await phoneChange.BeginWithResultAsync(user, model.NewPhone, ct);
+        if (!started.Succeeded)
         {
-            ModelState.AddModelError(string.Empty, started.Error);
+            ModelState.AddModelError(string.Empty, started.Message);
             return View(model);
         }
-        TempData["SuccessMessage"] = "Đã gửi mã OTP đến số điện thoại mới.";
+        if (dataProtectionProvider is not null && started.DemoOtpCode is not null)
+            DemoOtpBridge.Issue(dataProtectionProvider, Request, Response, DemoFlowPhoneChange, user.Id.ToString("N"), started.DemoOtpCode);
+        TempData["SuccessMessage"] = started.Message;
         return RedirectToAction(nameof(VerifyNewPhone));
     }
 
@@ -133,7 +139,19 @@ public sealed class CustomerCenterController(
         if (user is null) return Unauthorized();
         var masked = await phoneChange.MaskedPendingPhoneAsync(user);
         if (masked is null) return RedirectToAction(nameof(ChangePhone));
-        return View(new CustomerPhoneVerifyViewModel { MaskedPhone = masked });
+
+        var demoCode = phoneChange.IsDemoAlertMode && dataProtectionProvider is not null
+            ? DemoOtpBridge.Consume(dataProtectionProvider, Request, Response, DemoFlowPhoneChange, user.Id.ToString("N"))
+            : null;
+        ViewData["IsDemoAlertMode"] = phoneChange.IsDemoAlertMode;
+        ViewData["DemoOtpCode"] = demoCode;
+
+        return View(new CustomerPhoneVerifyViewModel
+        {
+            MaskedPhone = masked,
+            CooldownSecondsRemaining = await phoneChange.GetCooldownSecondsRemainingAsync(user),
+            IsDemoAlertMode = phoneChange.IsDemoAlertMode
+        });
     }
 
     [HttpPost("verify-new-phone")]
@@ -144,6 +162,10 @@ public sealed class CustomerCenterController(
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
         model.MaskedPhone = await phoneChange.MaskedPendingPhoneAsync(user) ?? "******";
+        model.IsDemoAlertMode = phoneChange.IsDemoAlertMode;
+        model.CooldownSecondsRemaining = await phoneChange.GetCooldownSecondsRemainingAsync(user);
+        ViewData["IsDemoAlertMode"] = model.IsDemoAlertMode;
+
         if (!ModelState.IsValid) return View(model);
         var result = await phoneChange.VerifyAsync(user, model.Code, ct);
         if (!result.Success)
@@ -156,16 +178,44 @@ public sealed class CustomerCenterController(
         return RedirectToAction(nameof(Profile));
     }
 
-    [HttpGet("payments")]
-    public async Task<IActionResult> Payments(CancellationToken ct)
+    [HttpPost("resend-new-phone-otp")]
+    [ValidateAntiForgeryToken]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("phone-otp")]
+    public async Task<IActionResult> ResendNewPhoneOtp(CancellationToken ct)
     {
         var user = await CurrentUserAsync();
         if (user is null) return Unauthorized();
-        var history = await paymentHistory.GetAsync(user.Id, ct);
+        var resent = await phoneChange.ResendWithResultAsync(user, ct);
+        if (resent.Succeeded)
+        {
+            if (dataProtectionProvider is not null && resent.DemoOtpCode is not null)
+                DemoOtpBridge.Issue(dataProtectionProvider, Request, Response, DemoFlowPhoneChange, user.Id.ToString("N"), resent.DemoOtpCode);
+            TempData["SuccessMessage"] = resent.Message;
+        }
+        else
+        {
+            TempData[resent.CooldownSecondsRemaining > 0 ? "WarningMessage" : "ErrorMessage"] = resent.Message;
+        }
+
+        return RedirectToAction(nameof(VerifyNewPhone));
+    }
+
+    [HttpGet("payments")]
+    public async Task<IActionResult> Payments(int ledgerPage = 1, int attemptsPage = 1, CancellationToken ct = default)
+    {
+        var user = await CurrentUserAsync();
+        if (user is null) return Unauthorized();
+        const int pageSize = 20;
+        var history = await paymentHistory.GetPagedAsync(user.Id, Math.Max(1, ledgerPage), Math.Max(1, attemptsPage), pageSize, ct);
         return View(new CustomerPaymentHistoryViewModel
         {
             ReceivedPayments = history.ReceivedPayments,
-            Attempts = history.Attempts
+            Attempts = history.Attempts,
+            LedgerPage = history.LedgerPage,
+            LedgerTotalCount = history.LedgerTotalCount,
+            AttemptsPage = history.AttemptsPage,
+            AttemptsTotalCount = history.AttemptsTotalCount,
+            PageSize = history.PageSize
         });
     }
 
@@ -176,8 +226,6 @@ public sealed class CustomerCenterController(
     {
         var user = await users.GetUserAsync(User);
         if (user is null || user.AccountStatus != AccountStatus.Active) return null;
-        // Preserve the GĐ0 rule: a Customer must have a verified, reserved phone.
-        // Authentication alone never claims a guest booking by telephone number.
         if (await users.IsInRoleAsync(user, ApplicationRoles.Customer))
         {
             var phone = VietnamPhone.Normalize(user.PhoneNumber);

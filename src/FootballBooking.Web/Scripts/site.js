@@ -62,3 +62,54 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   window.addEventListener("pageshow", () => document.querySelectorAll("form[data-confirm-trigger]").forEach(form => submitted.delete(form)));
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+  // Single-use DemoAlert OTP display: strictly populated server-side when DemoAlert mode is enabled.
+  const demoOtpNode = document.querySelector("[data-demo-otp]");
+  if (demoOtpNode) {
+    const code = demoOtpNode.dataset.demoOtp;
+    demoOtpNode.removeAttribute("data-demo-otp");
+    demoOtpNode.remove();
+    if (code && /^\d{6}$/.test(code)) {
+      window.alert(`[DEMO] Mã OTP xác thực của bạn là: ${code}\n(Chỉ hiển thị trên môi trường demo, hiệu lực 5 phút.)`);
+    }
+  }
+
+  // Live resend countdown synchronized with server-provided remaining cooldown seconds.
+  document.querySelectorAll("[data-otp-resend]").forEach(button => {
+    let remaining = Number(button.dataset.cooldownSeconds || 0);
+    if (!Number.isFinite(remaining) || remaining <= 0) return;
+    const baseLabel = "Gửi lại mã OTP";
+    button.disabled = true;
+    const tick = () => {
+      if (remaining <= 0) {
+        button.disabled = false;
+        button.textContent = baseLabel;
+        return;
+      }
+      button.textContent = `${baseLabel} (${remaining}s)`;
+      remaining -= 1;
+      window.setTimeout(tick, 1000);
+    };
+    tick();
+  });
+
+  // Prevent repeated submissions on OTP forms while a request is pending.
+  document.querySelectorAll("form[data-otp-form]").forEach(form => {
+    form.addEventListener("submit", event => {
+      if (form.dataset.otpSubmitting === "true") {
+        event.preventDefault();
+        return;
+      }
+      if (typeof form.checkValidity === "function" && !form.checkValidity()) return;
+      form.dataset.otpSubmitting = "true";
+      const submitter = event.submitter || form.querySelector("button[type='submit']");
+      if (submitter) submitter.disabled = true;
+    });
+  });
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll("form[data-otp-form]").forEach(form => {
+      delete form.dataset.otpSubmitting;
+    });
+  });
+});

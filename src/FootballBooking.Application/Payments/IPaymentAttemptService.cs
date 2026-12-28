@@ -24,5 +24,15 @@ public interface IPaymentAttemptService
     Task<PaymentAttemptResult> StartAsync(Guid bookingId, PaymentMethod method, CancellationToken ct = default);
     Task<IReadOnlyList<PaymentAttemptDto>> ListForBookingAsync(Guid bookingId, CancellationToken ct = default);
     Task<IReadOnlyList<PaymentAttemptDto>> ListRecentAsync(int count = 100, CancellationToken ct = default);
+    Task<FootballBooking.Application.Bookings.PagedResult<PaymentAttemptDto>> ListRecentPagedAsync(int page, int pageSize, CancellationToken ct = default)
+        => ListRecentPagedDefaultAsync(page, pageSize, ct);
     Task<PaymentAttemptResult> ConfirmAsync(Guid attemptId, string reference, long receivedAmount, Guid? actorId, CancellationToken ct = default);
+
+    private async Task<FootballBooking.Application.Bookings.PagedResult<PaymentAttemptDto>> ListRecentPagedDefaultAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var all = await ListRecentAsync(200, ct);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+        return new FootballBooking.Application.Bookings.PagedResult<PaymentAttemptDto>(all.Skip((safePage - 1) * safeSize).Take(safeSize).ToArray(), safePage, safeSize, all.Count);
+    }
 }

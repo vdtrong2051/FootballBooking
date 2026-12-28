@@ -21,31 +21,62 @@ public sealed class PhoneChangeOtpService(
     private const string LoginProvider = "FootballBooking.Phone";
     private const int MaxAttempts = 5;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
+
+    public bool IsSmsConfigured => sms.IsConfigured;
+    public bool IsDemoAlertMode => sms.IsDemoAlertMode;
+
+    public async Task<int> GetCooldownSecondsRemainingAsync(ApplicationUser user)
+    {
+        var pending = await users.GetAuthenticationTokenAsync(user, Provider, TokenKey);
+        if (!TryParse(pending, out _, out _, out var sent, out _)) return 0;
+        var elapsed = clock.UtcNow - sent;
+        return elapsed < Cooldown ? (int)Math.Ceiling((Cooldown - elapsed).TotalSeconds) : 0;
+    }
 
     public async Task<(bool Success, string Error)> BeginAsync(
         ApplicationUser user, string? input, CancellationToken ct = default)
     {
-        var phone = VietnamPhone.Normalize(input);
-        if (phone is null) return (false, "Số điện thoại Việt Nam không hợp lệ.");
-        if (phone == VietnamPhone.Normalize(user.PhoneNumber))
-            return (false, "Số điện thoại mới phải khác số hiện tại.");
-        if (!user.PhoneNumberConfirmed) return (false, "Tài khoản chưa được xác thực số điện thoại.");
-        if (!sms.IsConfigured) return (false, "Chưa cấu hình dịch vụ SMS.");
+        var result = await BeginWithResultAsync(user, input, ct);
+        return (result.Succeeded, result.Succeeded ? string.Empty : result.Message);
+    }
 
-        var previous = await users.GetAuthenticationTokenAsync(user, Provider, TokenKey);
-        if (TryParse(previous, out _, out _, out var sent, out _)
-            && clock.UtcNow - sent < Cooldown)
-            return (false, "Vui lòng chờ 60 giây trước khi yêu cầu OTP mới.");
+    public Task<OtpSendResult> BeginWithResultAsync(
+        ApplicationUser user, string? input, CancellationToken ct = default)
+        => IssueInternalAsync(user, input, ct);
+
+    public async Task<OtpSendResult> ResendWithResultAsync(
+        ApplicationUser user, CancellationToken ct = default)
+    {
+        var pending = await users.GetAuthenticationTokenAsync(user, Provider, TokenKey);
+        if (!TryParse(pending, out var phone, out _, out _, out _))
+            return new OtpSendResult(false, false, "Không có yêu cầu đổi số điện thoại đang chờ. Vui lòng nhập lại số mới.");
+        return await IssueInternalAsync(user, phone, ct);
+    }
+
+    private async Task<OtpSendResult> IssueInternalAsync(
+        ApplicationUser user, string? input, CancellationToken ct)
+    {
+        var phone = VietnamPhone.Normalize(input);
+        if (phone is null) return new OtpSendResult(false, false, "Số điện thoại Việt Nam không hợp lệ.");
+        if (phone == VietnamPhone.Normalize(user.PhoneNumber))
+            return new OtpSendResult(false, false, "Số điện thoại mới phải khác số hiện tại.");
+        if (!user.PhoneNumberConfirmed) return new OtpSendResult(false, false, "Tài khoản chưa được xác thực số điện thoại.");
+        if (!sms.IsConfigured) return new OtpSendResult(false, false, "Chưa cấu hình dịch vụ SMS. Vui lòng liên hệ quản trị viên.");
+
+        var remaining = await GetCooldownSecondsRemainingAsync(user);
+        if (remaining > 0)
+            return new OtpSendResult(false, false, $"Vui lòng chờ {remaining} giây trước khi yêu cầu OTP mới.", remaining);
 
         if (await IsReservedByAnotherUserAsync(user.Id, phone, ct))
-            return (false, "Số điện thoại đã được sử dụng.");
+            return new OtpSendResult(false, false, "Số điện thoại đã được sử dụng.");
 
         var code = await users.GenerateChangePhoneNumberTokenAsync(user, phone);
         var now = clock.UtcNow;
+        var previous = await users.GetAuthenticationTokenAsync(user, Provider, TokenKey);
         var stored = await users.SetAuthenticationTokenAsync(user, Provider, TokenKey,
             $"{phone}|{now.Add(Lifetime).ToUnixTimeSeconds()}|{now.ToUnixTimeSeconds()}|0");
-        if (!stored.Succeeded) return (false, "Không thể tạo phiên xác thực OTP.");
+        if (!stored.Succeeded) return new OtpSendResult(false, false, "Không thể tạo phiên xác thực OTP.");
         try
         {
             await sms.SendAsync(phone,
@@ -53,10 +84,17 @@ public sealed class PhoneChangeOtpService(
         }
         catch
         {
-            await users.RemoveAuthenticationTokenAsync(user, Provider, TokenKey);
-            return (false, "Không gửi được OTP. Vui lòng thử lại.");
+            if (string.IsNullOrEmpty(previous))
+                await users.RemoveAuthenticationTokenAsync(user, Provider, TokenKey);
+            else
+                await users.SetAuthenticationTokenAsync(user, Provider, TokenKey, previous);
+            return new OtpSendResult(false, false, "Không gửi được OTP. Vui lòng thử lại.");
         }
-        return (true, string.Empty);
+
+        var message = sms.IsDemoAlertMode
+            ? "Đã tạo mã OTP đổi số điện thoại chế độ Demo. Vui lòng xem hộp thoại thông báo trên màn hình."
+            : "Đã gửi mã OTP đến số điện thoại mới.";
+        return new OtpSendResult(true, true, message, (int)Cooldown.TotalSeconds, sms.IsDemoAlertMode ? code : null);
     }
 
     public async Task<string?> MaskedPendingPhoneAsync(ApplicationUser user)
@@ -74,7 +112,7 @@ public sealed class PhoneChangeOtpService(
         if (!TryParse(pending, out var phone, out var expires, out var sent, out var attempts))
             return (false, "Không có yêu cầu đổi số điện thoại đang chờ.");
         if (clock.UtcNow >= expires) return (false, "Mã OTP đã hết hạn. Vui lòng yêu cầu lại.");
-        if (attempts >= MaxAttempts) return (false, "Đã vượt quá số lần nhập sai.");
+        if (attempts >= MaxAttempts) return (false, "Đã vượt quá số lần nhập sai. Vui lòng gửi mã mới.");
         if (string.IsNullOrWhiteSpace(code) || code.Length != 6 || !code.All(char.IsAsciiDigit)
             || !await users.VerifyChangePhoneNumberTokenAsync(user, code, phone))
         {
@@ -88,8 +126,6 @@ public sealed class PhoneChangeOtpService(
         var oldPhone = VietnamPhone.Normalize(user.PhoneNumber);
         try
         {
-            // Identity operations share the scoped ApplicationDbContext. A DB transaction
-            // keeps the phone reservation, Identity update and token removal consistent.
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var reserved = await users.AddLoginAsync(user,
                 new UserLoginInfo(LoginProvider, phone, "Verified phone"));

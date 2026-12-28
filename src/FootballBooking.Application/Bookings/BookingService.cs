@@ -381,8 +381,17 @@ public sealed class BookingService(
     public Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhone, CancellationToken cancellationToken = default)
         => store.ListCustomerBookingsAsync(customerUserId, null, cancellationToken);
 
+    public Task<PagedResult<BookingSummaryDto>> ListCustomerBookingsPagedAsync(Guid customerUserId, int page, int pageSize, CancellationToken cancellationToken = default)
+        => store.ListCustomerBookingsPagedAsync(customerUserId, page, pageSize, cancellationToken);
+
     public Task<IReadOnlyList<BookingSummaryDto>> ListAdminBookingsAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default)
         => store.ListBookingsAsync(bookingDate, fieldId, status, cancellationToken);
+
+    public Task<PagedResult<BookingSummaryDto>> ListAdminBookingsPagedAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
+        => store.ListBookingsPagedAsync(bookingDate, fieldId, status, page, pageSize, cancellationToken);
+
+    public Task<IReadOnlyList<BookingSummaryDto>> ListScheduleWorkBookingsAsync(DateOnly fromDate, DateOnly toDateExclusive, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default)
+        => store.ListScheduleWorkBookingsAsync(fromDate, toDateExclusive, fieldId, status, cancellationToken);
 
     public Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(
         DateOnly startDate,

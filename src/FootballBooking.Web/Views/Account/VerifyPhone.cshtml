@@ -6,29 +6,45 @@
   <div class="mx-auto max-w-md fb4b-auth-card fb-card p-6">
     <p class="text-xs font-semibold uppercase tracking-wider text-brand-800">XÁC THỰC TÀI KHOẢN</p>
     <h1 class="mt-2 text-2xl font-semibold text-ink">Nhập mã OTP</h1>
-    <p class="mt-2 text-sm text-muted">Mã gồm 6 chữ số đã gửi tới @Model.MaskedPhone. Mã có hiệu lực 5 phút.</p>
-    <form method="post" action="/account/verify-phone" class="mt-5 space-y-4">
+    @if (Model.DeliveryFailed)
+    {
+      <p class="mt-2 text-sm text-red-700" data-otp-delivery-state="failed">Chưa gửi được mã xác thực tới @Model.MaskedPhone. Vui lòng kiểm tra thông báo lỗi và bấm gửi lại khi sẵn sàng.</p>
+    }
+    else if (Model.IsDemoAlertMode)
+    {
+      <p class="mt-2 text-sm text-muted" data-otp-delivery-state="demo">Mã gồm 6 chữ số dành cho phiên demo của số @Model.MaskedPhone. Mã có hiệu lực 5 phút.</p>
+    }
+    else
+    {
+      <p class="mt-2 text-sm text-muted" data-otp-delivery-state="sent">Mã gồm 6 chữ số đã được gửi tới @Model.MaskedPhone. Mã có hiệu lực 5 phút.</p>
+    }
+    <div class="mt-4">
+      <partial name="~/Views/Shared/Partials/_DemoOtpAlert.cshtml" />
+    </div>
+    <form method="post" action="/account/verify-phone" class="mt-4 space-y-4" data-otp-form>
       @Html.AntiForgeryToken()
       <input type="hidden" asp-for="UserId" />
       <input type="hidden" asp-for="ReturnUrl" />
       <div asp-validation-summary="ModelOnly" class="text-red-700 text-sm"></div>
       <div>
-        <label class="fb-label" asp-for="Code">Mã xác thực</label>
-        <input class="fb-input" asp-for="Code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+        <label class="fb-label" asp-for="Code">Mã xác thực (6 chữ số)</label>
+        <input class="fb-input text-center tracking-[0.25em]" asp-for="Code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
         <span class="text-xs text-red-700" asp-validation-for="Code"></span>
       </div>
       <button class="fb-button fb-button-primary w-full justify-center" type="submit">Xác thực tài khoản</button>
     </form>
-    <form class="mt-4" method="post" action="/account/resend-phone-otp">
+    <form class="mt-4" method="post" action="/account/resend-phone-otp" data-otp-form>
       @Html.AntiForgeryToken()
       <input type="hidden" name="userId" value="@Model.UserId" />
       <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-      <button class="fb-button fb-button-secondary w-full justify-center" type="submit">Gửi lại mã (sau 60 giây)</button>
+      <button class="fb-button fb-button-secondary w-full justify-center" type="submit"
+              data-otp-resend data-cooldown-seconds="@Model.CooldownSecondsRemaining"
+              disabled="@(Model.CooldownSecondsRemaining > 0)">
+        @(Model.CooldownSecondsRemaining > 0 ? $"Gửi lại mã ({Model.CooldownSecondsRemaining}s)" : "Gửi lại mã OTP")
+      </button>
     </form>
   </div>
 </section>
-
-
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }

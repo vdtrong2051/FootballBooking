@@ -13,10 +13,18 @@ public sealed record CustomerPaymentAttemptRow(string BookingCode, Guid BookingI
 
 public sealed record CustomerPaymentHistory(
     IReadOnlyList<CustomerPaymentLedgerRow> ReceivedPayments,
-    IReadOnlyList<CustomerPaymentAttemptRow> Attempts);
+    IReadOnlyList<CustomerPaymentAttemptRow> Attempts,
+    int LedgerPage = 1,
+    int LedgerTotalCount = 0,
+    int AttemptsPage = 1,
+    int AttemptsTotalCount = 0,
+    int PageSize = 20);
 
 public interface ICustomerPaymentHistory
 {
     /// <summary>Only bookings owned by this account; guest bookings are never matched by phone.</summary>
     Task<CustomerPaymentHistory> GetAsync(Guid customerUserId, CancellationToken ct = default);
+
+    Task<CustomerPaymentHistory> GetPagedAsync(Guid customerUserId, int ledgerPage, int attemptsPage, int pageSize, CancellationToken ct = default)
+        => GetAsync(customerUserId, ct);
 }

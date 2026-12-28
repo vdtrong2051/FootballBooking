@@ -21,16 +21,21 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     IBookingOperationsService? operations = null) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? bookingDateText, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? bookingDateText, Guid? fieldId, BookingStatus? status, int page = 1, CancellationToken cancellationToken = default)
     {
+        const int pageSize = 20;
         var bookingDate = ParseDate(bookingDateText);
+        var paged = await bookingService.ListAdminBookingsPagedAsync(bookingDate, fieldId, status, Math.Max(1, page), pageSize, cancellationToken);
         var model = new AdminBookingListViewModel
         {
             BookingDateText = bookingDateText,
             FieldId = fieldId,
             Status = status,
             Fields = await fieldService.ListAdminFieldsAsync(cancellationToken),
-            Bookings = await bookingService.ListAdminBookingsAsync(bookingDate, fieldId, status, cancellationToken)
+            Bookings = paged.Items,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount
         };
 
         PrepareBreadcrumb("Lịch đặt sân");

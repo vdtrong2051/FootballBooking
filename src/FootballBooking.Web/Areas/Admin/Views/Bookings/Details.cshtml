@@ -69,14 +69,25 @@
         }
         @if (booking.Status is BookingStatus.CheckedIn or BookingStatus.InProgress)
         {
-            <form class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" method="post" action="/admin/bookings/@booking.Id/extend">
-                @Html.AntiForgeryToken()
-                <div><label class="fb-label" for="newEndMinute">Gia hạn đến (phút từ 00:00)</label>
-                    <input class="fb-input" id="newEndMinute" name="newEndMinute" type="number" min="@booking.EndMinute" max="1440" step="30" value="@(Math.Min(1440, booking.EndMinute + 30))" required />
-                    <p class="mt-1 text-xs text-muted">Ví dụ 19:30 = 1170. Server kiểm tra ca kế tiếp và giá trước khi gia hạn.</p>
-                </div>
-                <button class="fb-button fb-button-secondary" type="submit">Xác nhận gia hạn và cộng phí</button>
-            </form>
+            var nextEndOptions = new List<int>();
+            for (var m = booking.EndMinute + 30; m <= 1440; m += 30) { nextEndOptions.Add(m); }
+            if (nextEndOptions.Count > 0)
+            {
+                <form class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4" method="post" action="/admin/bookings/@booking.Id/extend">
+                    @Html.AntiForgeryToken()
+                    <div>
+                        <label class="fb-label" for="newEndMinute">Gia hạn đến giờ (HH:mm)</label>
+                        <select class="fb-input" id="newEndMinute" name="newEndMinute" required>
+                            @foreach (var endOption in nextEndOptions)
+                            {
+                                <option value="@endOption">@VietnameseDisplay.Minute(endOption)</option>
+                            }
+                        </select>
+                        <p class="mt-1 text-xs text-muted">Máy chủ kiểm tra ca kế tiếp và tính phí trước khi gia hạn.</p>
+                    </div>
+                    <button class="fb-button fb-button-secondary" type="submit">Xác nhận gia hạn và cộng phí</button>
+                </form>
+            }
         }
     </section>
 

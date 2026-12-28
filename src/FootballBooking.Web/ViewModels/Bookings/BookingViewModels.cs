@@ -121,6 +121,10 @@ public sealed class AdminBookingListViewModel
     public string? BookingDateText { get; set; }
     public Guid? FieldId { get; set; }
     public BookingStatus? Status { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int TotalCount { get; set; }
+    public int TotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
 }
 
 public sealed class AdminBookingDetailViewModel
@@ -307,6 +311,10 @@ public sealed class PromotionFormViewModel
 public sealed class PaymentListViewModel
 {
     public IReadOnlyList<BookingSummaryDto> Bookings { get; set; } = [];
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int TotalCount { get; set; }
+    public int TotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
 }
 
 public sealed class AdminScheduleViewModel

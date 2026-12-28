@@ -23,8 +23,22 @@
                 @foreach (var type in Model.FieldTypes.Count > 0 ? Model.FieldTypes : Model.Fields.Select(x => x.FieldType).Distinct().OrderBy(x => x).ToArray())
                 { <option value="@type" selected="@(Model.FieldType == type)">@type</option> }
             </select></div>
-        <div><label class="fb-label" for="date">Ngày chơi</label><input class="fb-input w-full" id="date" name="date" type="date" value="@Model.Date" /></div>
-        <div><label class="fb-label" for="time">Giờ bắt đầu</label><input class="fb-input w-full" id="time" name="time" type="time" value="@Model.Time" step="1800" /></div>
+        <div>
+            <label class="fb-label" for="date">Ngày chơi (dd/MM/yyyy)</label>
+            <input class="fb-input w-full" id="date" name="date" type="text" inputmode="numeric" autocomplete="off" placeholder="dd/MM/yyyy"
+                   value="@(DateOnly.TryParseExact(Model.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedDate) ? VietnameseDisplay.Date(parsedDate) : Model.Date)" />
+        </div>
+        <div>
+            <label class="fb-label" for="time">Giờ bắt đầu</label>
+            <select class="fb-input w-full" id="time" name="time">
+                <option value="">Bất kỳ giờ nào</option>
+                @for (var m = 360; m <= 1380; m += 30)
+                {
+                    var hhmm = VietnameseDisplay.Minute(m);
+                    <option value="@hhmm" selected="@(Model.Time == hhmm)">@hhmm</option>
+                }
+            </select>
+        </div>
         <div><label class="fb-label" for="durationMinutes">Thời lượng</label>
             <select class="fb-input w-full" id="durationMinutes" name="durationMinutes">
                 <option value="60" selected="@(Model.DurationMinutes == 60)">60 phút</option>

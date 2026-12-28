@@ -94,8 +94,11 @@ public sealed class CheckoutController(
         return Json(new
         {
             bookingStatus = booking.Status.ToString(),
+            bookingStatusLabel = BookingLabels.Status(booking.Status),
             paymentStatus = booking.PaymentStatus.ToString(),
+            paymentStatusLabel = BookingLabels.PaymentStatus(booking.PaymentStatus),
             attemptStatus = current?.Status.ToString(),
+            attemptStatusLabel = current is null ? "chưa có" : BookingLabels.PaymentAttemptStatus(current.Status),
             expiresAtUtc = current?.ExpiresAtUtc,
             serverTimeUtc = DateTimeOffset.UtcNow
         });

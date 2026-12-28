@@ -120,7 +120,7 @@
         {
             <section class="fb-card p-5">
                 <h2 class="font-semibold text-ink">Trạng thái lần thử gần nhất</h2>
-                <p class="mt-3 text-sm">@latest.Status</p>
+                <p class="mt-3 text-sm">@BookingLabels.PaymentAttemptStatus(latest.Status)</p>
                 @if (latest.Status == PaymentAttemptStatus.NeedsReconciliation)
                 {
                     <p class="mt-3 text-sm text-amber-900">Khoản tiền cần được nhân viên đối soát riêng. Không tự tạo lại lịch hoặc xác nhận thanh toán.</p>
@@ -166,7 +166,7 @@
       const res = await fetch('/booking/pay/@Model.Booking.BookingCode/status', { cache: 'no-store', credentials: 'same-origin' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      output.textContent = `Booking: ${data.bookingStatus}. Thanh toán: ${data.paymentStatus}. Lần thử: ${data.attemptStatus ?? 'chưa có'}.`;
+      output.textContent = `Đặt sân: ${data.bookingStatusLabel || data.bookingStatus}. Thanh toán: ${data.paymentStatusLabel || data.paymentStatus}. Lần thử: ${data.attemptStatusLabel || data.attemptStatus || 'chưa có'}.`;
       if (data.attemptStatus === 'Succeeded' || data.attemptStatus === 'NeedsReconciliation') location.reload();
     } catch { output.textContent = 'Chưa thể tải trạng thái. Thử lại sau.'; }
   });

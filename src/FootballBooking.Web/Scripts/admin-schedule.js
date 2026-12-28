@@ -46,18 +46,33 @@ if (calendarElement) {
   const initialDate = calendarElement.dataset.initialDate;
   const calendarError = document.getElementById("fb4c-calendar-error");
   let compactView = window.matchMedia("(max-width: 767px)").matches;
+  const businessNowIso = (() => {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    const p = Object.fromEntries(formatter.formatToParts(new Date()).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+  })();
 
   const calendar = new Calendar(calendarElement, {
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
     initialView: compactView ? "timeGridDay" : "timeGridWeek",
     initialDate,
+    now: businessNowIso,
     locale: viLocale,
     firstDay: 1,
     nowIndicator: true,
     selectable: true,
     allDaySlot: false,
     slotMinTime: "06:00:00",
-    slotMaxTime: "23:30:00",
+    slotMaxTime: "24:00:00",
     slotDuration: "00:30:00",
     slotEventOverlap: false,
     height: "auto",
@@ -163,15 +178,21 @@ if (calendarElement) {
         });
     },
     dateClick: (info) => {
-      const clickedDate = info.date;
-      const yyyyMmDd = `${clickedDate.getFullYear()}-${String(clickedDate.getMonth() + 1).padStart(2, "0")}-${String(clickedDate.getDate()).padStart(2, "0")}`;
-      const startMinute = clickedDate.getHours() * 60 + clickedDate.getMinutes();
+      // FullCalendar events use floating Asia/Ho_Chi_Minh ISO strings. Parse dateStr directly
+      // so the selected business date/time never shifts when the browser runs in another timezone.
+      const match = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/.exec(info.dateStr || "");
+      const yyyyMmDd = match
+        ? match[1]
+        : `${info.date.getFullYear()}-${String(info.date.getMonth() + 1).padStart(2, "0")}-${String(info.date.getDate()).padStart(2, "0")}`;
+      const startMinute = match && match[2] !== undefined
+        ? Number(match[2]) * 60 + Number(match[3])
+        : info.date.getHours() * 60 + info.date.getMinutes();
       const targetUrl = new URL(createUrl, window.location.origin);
       if (fieldId) {
         targetUrl.searchParams.set("fieldId", fieldId);
       }
       targetUrl.searchParams.set("date", yyyyMmDd);
-      if (startMinute >= 360 && startMinute <= 1350) {
+      if (startMinute >= 360 && startMinute <= 1380) {
         targetUrl.searchParams.set("startMinute", String(startMinute));
       }
       window.location.assign(targetUrl.toString());

@@ -8,7 +8,7 @@
     <p class="fb-account-kicker">Sổ ghi nhận</p>
     <h2 class="fb-account-section-title mt-1">Lịch sử thanh toán</h2>
     <p class="mt-2 text-sm text-muted">Chỉ những giao dịch đã được ghi nhận vào hệ thống. QR đang chờ không phải là bằng chứng đã nhận tiền.</p>
-    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 80 giao dịch gần nhất.</p>
+    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@Model.LedgerTotalCount</strong> giao dịch · Trang <strong>@Model.LedgerPage</strong> / <strong>@Model.LedgerTotalPages</strong>.</p>
     @if (Model.ReceivedPayments.Count == 0)
     {
         <div class="mt-5 rounded-lg bg-slate-50 p-5 text-sm text-muted">Chưa có giao dịch thanh toán nào được ghi nhận.</div>
@@ -22,12 +22,22 @@
                 <tr><td data-label="Mã đặt sân"><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td data-label="Hình thức">@BookingLabels.PaymentMethod(payment.Method)</td><td data-label="Số tiền" class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td data-label="Trạng thái">@BookingLabels.PaymentRecordStatus(payment.Status)</td><td data-label="Thời gian" class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
             }
         </tbody></table></div>
+        @if (Model.LedgerTotalPages > 1)
+        {
+            <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang giao dịch đã ghi nhận">
+                <span class="text-muted">Trang @Model.LedgerPage / @Model.LedgerTotalPages</span>
+                <div class="flex flex-wrap gap-2">
+                    @if (Model.LedgerPage > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" href="/account/payments?ledgerPage=@(Model.LedgerPage - 1)&amp;attemptsPage=@Model.AttemptsPage">Trang trước</a> }
+                    @if (Model.LedgerPage < Model.LedgerTotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" href="/account/payments?ledgerPage=@(Model.LedgerPage + 1)&amp;attemptsPage=@Model.AttemptsPage">Trang sau</a> }
+                </div>
+            </nav>
+        }
     }
 </section>
 <section class="fb-account-section">
     <h2 class="fb-account-section-title">Yêu cầu thanh toán</h2>
     <p class="mt-2 text-sm text-muted">Các lần tạo hướng dẫn thanh toán từ GĐ2, bao gồm giao dịch chưa xác nhận và cần đối soát.</p>
-    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 80 yêu cầu gần nhất.</p>
+    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@Model.AttemptsTotalCount</strong> yêu cầu · Trang <strong>@Model.AttemptsPage</strong> / <strong>@Model.AttemptsTotalPages</strong>.</p>
     @if (Model.Attempts.Count == 0)
     {
         <p class="mt-4 rounded-lg bg-slate-50 p-5 text-sm text-muted">Bạn chưa tạo yêu cầu thanh toán nào.</p>
@@ -43,5 +53,15 @@
                 </div>
             }
         </div>
+        @if (Model.AttemptsTotalPages > 1)
+        {
+            <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang yêu cầu thanh toán">
+                <span class="text-muted">Trang @Model.AttemptsPage / @Model.AttemptsTotalPages</span>
+                <div class="flex flex-wrap gap-2">
+                    @if (Model.AttemptsPage > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" href="/account/payments?ledgerPage=@Model.LedgerPage&amp;attemptsPage=@(Model.AttemptsPage - 1)">Trang trước</a> }
+                    @if (Model.AttemptsPage < Model.AttemptsTotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" href="/account/payments?ledgerPage=@Model.LedgerPage&amp;attemptsPage=@(Model.AttemptsPage + 1)">Trang sau</a> }
+                </div>
+            </nav>
+        }
     }
 </section>

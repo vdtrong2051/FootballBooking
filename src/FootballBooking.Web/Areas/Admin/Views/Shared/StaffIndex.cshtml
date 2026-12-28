@@ -89,13 +89,13 @@
                                 <td data-label="Giờ công" class="py-3 pr-3 text-right text-muted">
                                     <div>
                                         <p class="fb4c-money font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.HourlyPay)</p>
-                                        <p class="whitespace-nowrap text-xs">@staff.Salary.StandardHours giờ × @VietnameseDisplay.Money(staff.Salary.HourlyRate)</p>
+                                        <p class="whitespace-nowrap text-xs">@VietnameseDisplay.Decimal(staff.Salary.StandardHours, 1) giờ × @VietnameseDisplay.Money(staff.Salary.HourlyRate)</p>
                                     </div>
                                 </td>
                                 <td data-label="Hoa hồng" class="py-3 pr-3 text-right text-muted">
                                     <div>
                                         <p class="fb4c-money font-medium text-ink">@VietnameseDisplay.Money(staff.Salary.CommissionPay)</p>
-                                        <p class="whitespace-nowrap text-xs">@staff.Salary.CommissionPercent% · @staff.HandledBookingsCount ca</p>
+                                        <p class="whitespace-nowrap text-xs">@VietnameseDisplay.Decimal(staff.Salary.CommissionPercent, 2)% · @staff.HandledBookingsCount ca</p>
                                     </div>
                                 </td>
                                 <td data-label="Thực lĩnh" class="fb4c-money py-3 pr-3 text-right font-semibold text-brand-900">@VietnameseDisplay.Money(staff.Salary.TotalSalary)</td>

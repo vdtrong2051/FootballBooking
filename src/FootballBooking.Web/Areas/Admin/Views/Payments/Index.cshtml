@@ -4,10 +4,18 @@
 }
 
 
+@{
+    var gd2Attempts = ViewData["GD2Attempts"] as IReadOnlyList<FootballBooking.Application.Payments.PaymentAttemptDto>;
+    var attemptsPage = ViewData["GD2AttemptsPage"] is int ap ? ap : 1;
+    var attemptsTotal = ViewData["GD2AttemptsTotalCount"] is int at ? at : (gd2Attempts?.Count ?? 0);
+    var attemptsPageSize = ViewData["GD2AttemptsPageSize"] is int aps ? aps : 20;
+    var attemptsTotalPages = attemptsPageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(attemptsTotal / (double)attemptsPageSize));
+}
+
 <section class="fb4c-payment-panel fb-card p-4">
     <h1 class="text-xl font-semibold text-ink">Thanh toán</h1>
     <p class="mt-1 text-sm text-muted">Theo dõi các lượt đặt sân còn cần ghi nhận cọc hoặc thu thêm tại sân.</p>
-    @if (Model.Bookings.Count > 50) { <p class="mt-3 text-sm text-muted">Hiển thị tối đa 50 lượt đặt sân.</p> }
+    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@Model.TotalCount</strong> lượt đặt sân · Trang <strong>@Model.Page</strong> / <strong>@Model.TotalPages</strong>.</p>
     <div class="mt-4 overflow-x-auto">
         <table class="fb-table fb4c-responsive-table min-w-full text-left text-sm">
             <thead class="border-b border-line text-xs uppercase text-muted">
@@ -25,7 +33,7 @@
                 {
                     <tr><td colspan="6" class="py-4 text-muted">Chưa có lượt đặt sân cần ghi nhận thanh toán.</td></tr>
                 }
-                @foreach (var booking in Model.Bookings.Take(50))
+                @foreach (var booking in Model.Bookings)
                 {
                     <tr>
                         <td data-label="Mã đặt sân" class="py-2 pr-3 whitespace-nowrap"><a class="font-medium text-brand-800 hover:text-brand-900" href="/admin/bookings/@booking.Id">@booking.BookingCode</a></td>
@@ -39,15 +47,22 @@
             </tbody>
         </table>
     </div>
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang thanh toán">
+            <span class="text-muted">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount lượt)</span>
+            <div class="flex flex-wrap gap-2">
+                @if (Model.Page > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-attemptsPage="@attemptsPage">Trang trước</a> }
+                @if (Model.Page < Model.TotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-attemptsPage="@attemptsPage">Trang sau</a> }
+            </div>
+        </nav>
+    }
 </section>
 
-@{
-    var gd2Attempts = ViewData["GD2Attempts"] as IReadOnlyList<FootballBooking.Application.Payments.PaymentAttemptDto>;
-}
 <section class="fb4c-reconciliation-panel fb-card mt-6 p-4">
     <h2 class="text-lg font-semibold text-ink">GĐ2 · Lần thử thanh toán &amp; đối soát</h2>
     <p class="mt-2 text-sm text-muted">Chỉ xác nhận sau khi kiểm tra ngân hàng/POS thực tế. QR không phải bằng chứng nhận tiền. Lần thử hết hạn hoặc sai số tiền phải đối soát riêng.</p>
-    <p class="mt-1 text-sm text-muted">Hiển thị tối đa 100 lần thử gần nhất.</p>
+    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@attemptsTotal</strong> lần thử · Trang <strong>@attemptsPage</strong> / <strong>@attemptsTotalPages</strong>.</p>
     <div class="mt-4 overflow-x-auto">
         <table class="fb-table fb4c-responsive-table min-w-full text-left text-sm">
             <thead><tr class="border-b border-line"><th class="py-2 pr-3">Mã đặt sân</th><th class="py-2 pr-3">Phương thức</th><th class="py-2 pr-3">Số tiền</th><th class="py-2 pr-3">Trạng thái</th><th class="py-2">Xử lý</th></tr></thead>
@@ -86,4 +101,14 @@
             </tbody>
         </table>
     </div>
+    @if (attemptsTotalPages > 1)
+    {
+        <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang đối soát thanh toán">
+            <span class="text-muted">Trang @attemptsPage / @attemptsTotalPages (@attemptsTotal lần thử)</span>
+            <div class="flex flex-wrap gap-2">
+                @if (attemptsPage > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage - 1)">Trang trước</a> }
+                @if (attemptsPage < attemptsTotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage + 1)">Trang sau</a> }
+            </div>
+        </nav>
+    }
 </section>

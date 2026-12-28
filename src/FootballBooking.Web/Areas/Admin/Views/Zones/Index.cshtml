@@ -87,7 +87,7 @@
                         <input name="enabled" type="hidden" value="@(zone.IsActive ? "false" : "true")" />
                         <button class="fb-button fb-button-secondary" type="submit">@(zone.IsActive ? "Ngừng nhận đặt tại khu" : "Mở nhận đặt tại khu")</button>
                     </form>
-                    <form method="post" action="/admin/zones/@zone.Id/delete" onsubmit="return confirm('Bạn có chắc chắn muốn xóa phân khu @zone.Name?');">
+                    <form method="post" action="/admin/zones/@zone.Id/delete" data-confirm-trigger="Bạn có chắc chắn muốn xóa phân khu @zone.Name?">
                         @Html.AntiForgeryToken()
                         <button class="fb-button fb-button-danger" type="submit" disabled="@(zone.TotalFields > 0)" title="@(zone.TotalFields > 0 ? "Hãy chuyển hết sân ra khỏi khu trước khi xóa" : "Xóa phân khu này")">Xóa phân khu</button>
                     </form>

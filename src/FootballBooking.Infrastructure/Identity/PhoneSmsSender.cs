@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Text;
-using FootballBooking.Infrastructure.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,10 +9,13 @@ namespace FootballBooking.Infrastructure.Identity;
 public interface IPhoneSmsSender
 {
     bool IsConfigured { get; }
+    bool IsDemoAlertMode => false;
+    string ActiveMode => IsConfigured ? "Configured" : "Disabled";
     Task SendAsync(string phone, string message, CancellationToken cancellationToken = default);
 }
 
-// Explicit Console mode is DEVELOPMENT ONLY; Twilio mode sends real SMS.
+// Explicit Console mode is DEVELOPMENT ONLY; DemoAlert requires explicit double opt-in and
+// is blocked when IsRealProduction=true; Twilio mode sends real SMS.
 public sealed class PhoneSmsSender(
     HttpClient client,
     IConfiguration config,
@@ -21,18 +23,52 @@ public sealed class PhoneSmsSender(
     ILogger<PhoneSmsSender> logger) : IPhoneSmsSender
 {
     private string Mode => config["Sms:Provider"]?.Trim() ?? string.Empty;
+    private bool AllowDemoOtp => bool.TryParse(config["Sms:AllowDemoOtp"], out var allow) && allow;
+    private bool IsRealProduction => bool.TryParse(config["Sms:IsRealProduction"], out var prod) && prod;
 
-    public bool IsConfigured =>
-        (environment.IsDevelopment() && Mode.Equals("Console", StringComparison.OrdinalIgnoreCase))
-        || (Mode.Equals("Twilio", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(config["Sms:Twilio:AccountSid"])
-            && !string.IsNullOrWhiteSpace(config["Sms:Twilio:AuthToken"])
-            && !string.IsNullOrWhiteSpace(config["Sms:Twilio:From"]));
+    public bool IsDemoAlertMode =>
+        Mode.Equals("DemoAlert", StringComparison.OrdinalIgnoreCase)
+        && AllowDemoOtp
+        && !IsRealProduction;
+
+    private bool HasValidTwilioConfig =>
+        Mode.Equals("Twilio", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(config["Sms:Twilio:AccountSid"])
+        && !string.IsNullOrWhiteSpace(config["Sms:Twilio:AuthToken"])
+        && !string.IsNullOrWhiteSpace(config["Sms:Twilio:From"]);
+
+    private bool IsDevConsoleMode =>
+        environment.IsDevelopment()
+        && Mode.Equals("Console", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsConfigured => IsDevConsoleMode || IsDemoAlertMode || HasValidTwilioConfig;
+
+    public string ActiveMode
+    {
+        get
+        {
+            if (IsDevConsoleMode) return "Console";
+            if (IsDemoAlertMode) return "DemoAlert";
+            if (HasValidTwilioConfig) return "Twilio";
+            return "Disabled";
+        }
+    }
 
     public async Task SendAsync(string phone, string message, CancellationToken cancellationToken = default)
     {
-        if (!IsConfigured) throw new InvalidOperationException("SMS provider not configured.");
-        if (Mode.Equals("Console", StringComparison.OrdinalIgnoreCase))
+        if (!IsConfigured)
+        {
+            throw new InvalidOperationException("SMS provider is not properly configured.");
+        }
+
+        if (IsDemoAlertMode)
+        {
+            // Never log DemoOtpCode; delivery occurs through the isolated per-session cookie + alert().
+            logger.LogInformation("DEMO OTP ALERT mode active: suppressed external SMS delivery.");
+            return;
+        }
+
+        if (IsDevConsoleMode)
         {
             logger.LogWarning("DEVELOPMENT ONLY — SMS to {Phone}: {Body}", phone, message);
             return;
@@ -47,7 +83,9 @@ public sealed class PhoneSmsSender(
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["From"] = from, ["To"] = to, ["Body"] = message
+                ["From"] = from,
+                ["To"] = to,
+                ["Body"] = message
             })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",

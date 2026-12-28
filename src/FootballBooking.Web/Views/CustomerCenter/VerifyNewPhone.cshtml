@@ -7,16 +7,30 @@
 <section class="fb-account-section">
     <p class="fb-account-kicker">Xác thực OTP</p>
     <h2 class="fb-account-section-title mt-1">Xác nhận số mới</h2>
-    <p class="mt-2 text-sm text-muted">Mã đã gửi đến @Model.MaskedPhone. Mã có hiệu lực 5 phút, tối đa 5 lần nhập sai.</p>
-    <form method="post" action="/account/verify-new-phone" class="mt-6 max-w-sm space-y-4">
+    <p class="mt-2 text-sm text-muted">Mã xác thực dành cho số @Model.MaskedPhone. Mã có hiệu lực 5 phút, tối đa 5 lần nhập sai.</p>
+    <div class="mt-4">
+        <partial name="~/Views/Shared/Partials/_DemoOtpAlert.cshtml" />
+    </div>
+    <form method="post" action="/account/verify-new-phone" class="mt-5 max-w-sm space-y-4" data-otp-form>
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="text-sm text-red-700"></div>
-        <div><label asp-for="Code" class="fb-label">Mã OTP (6 chữ số)</label><input asp-for="Code" class="fb-input text-center tracking-[0.3em]" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /><span asp-validation-for="Code" class="text-xs text-red-700"></span></div>
-        <button type="submit" class="fb-button fb-button-primary w-full">Xác thực và đổi số</button>
+        <div>
+            <label asp-for="Code" class="fb-label">Mã OTP (6 chữ số)</label>
+            <input asp-for="Code" class="fb-input text-center tracking-[0.3em]" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+            <span asp-validation-for="Code" class="text-xs text-red-700"></span>
+        </div>
+        <button type="submit" class="fb-button fb-button-primary w-full justify-center">Xác thực và đổi số</button>
     </form>
-    <a href="/account/change-phone" class="mt-5 inline-block text-sm font-semibold text-brand-800 underline">Gửi yêu cầu mới</a>
+    <form method="post" action="/account/resend-new-phone-otp" class="mt-3 max-w-sm" data-otp-form>
+        @Html.AntiForgeryToken()
+        <button type="submit" class="fb-button fb-button-secondary w-full justify-center"
+                data-otp-resend data-cooldown-seconds="@Model.CooldownSecondsRemaining"
+                disabled="@(Model.CooldownSecondsRemaining > 0)">
+            @(Model.CooldownSecondsRemaining > 0 ? $"Gửi lại mã ({Model.CooldownSecondsRemaining}s)" : "Gửi lại mã OTP")
+        </button>
+    </form>
+    <a href="/account/change-phone" class="mt-5 inline-block text-sm font-semibold text-brand-800 underline">Đổi số điện thoại khác</a>
 </section>
-
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }

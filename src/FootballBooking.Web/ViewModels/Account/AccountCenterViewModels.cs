@@ -66,10 +66,19 @@ public sealed class CustomerPhoneVerifyViewModel
     [RegularExpression(@"^\d{6}$", ErrorMessage = "OTP gồm 6 chữ số.")]
     public string Code { get; set; } = string.Empty;
     public string MaskedPhone { get; set; } = string.Empty;
+    public int CooldownSecondsRemaining { get; set; }
+    public bool IsDemoAlertMode { get; set; }
 }
 
 public sealed class CustomerPaymentHistoryViewModel
 {
     public IReadOnlyList<CustomerPaymentLedgerRow> ReceivedPayments { get; init; } = [];
     public IReadOnlyList<CustomerPaymentAttemptRow> Attempts { get; init; } = [];
+    public int LedgerPage { get; init; } = 1;
+    public int LedgerTotalCount { get; init; }
+    public int AttemptsPage { get; init; } = 1;
+    public int AttemptsTotalCount { get; init; }
+    public int PageSize { get; init; } = 20;
+    public int LedgerTotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(LedgerTotalCount / (double)PageSize));
+    public int AttemptsTotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(AttemptsTotalCount / (double)PageSize));
 }

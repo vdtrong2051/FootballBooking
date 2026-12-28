@@ -19,8 +19,7 @@ public sealed class FieldsController(IFieldService fieldService, IBookingService
             || string.Equals(x.FieldType, fieldType, StringComparison.OrdinalIgnoreCase)).ToArray();
         HashSet<Guid>? free = null;
         if (durationMinutes is 60 or 90 or 120
-            && DateOnly.TryParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var chosenDate)
+            && TryParseSearchDate(date, out var chosenDate)
             && TimeOnly.TryParseExact(time, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var chosenTime))
         {
@@ -67,7 +66,6 @@ public sealed class FieldsController(IFieldService fieldService, IBookingService
 
         if (durationMinutes is null)
         {
-            // Preserve the legacy response shape for existing consumers.
             var existingSlots = await bookingService.GetAvailabilityAsync(id, bookingDate, cancellationToken);
             Response.Headers.CacheControl = "no-store";
             return Json(existingSlots);
@@ -79,5 +77,16 @@ public sealed class FieldsController(IFieldService fieldService, IBookingService
         var slots = await bookingService.GetAvailabilityAsync(id, bookingDate, durationMinutes.Value, cancellationToken);
         Response.Headers.CacheControl = "no-store";
         return Json(new { fieldId = id, date = bookingDate.ToString("yyyy-MM-dd"), durationMinutes, slots });
+    }
+
+    private static bool TryParseSearchDate(string? value, out DateOnly parsed)
+    {
+        parsed = default;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var trimmed = value.Trim();
+        return DateOnly.TryParseExact(trimmed, "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.None, out parsed)
+            || DateOnly.TryParseExact(trimmed, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.None, out parsed);
     }
 }
