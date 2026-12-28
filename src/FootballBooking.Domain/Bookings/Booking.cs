@@ -171,6 +171,16 @@ public sealed class Booking
         return true;
     }
 
+    /// <summary>Keeps a live hold longer; an expired one never comes back.</summary>
+    public void ExtendHold(DateTimeOffset untilUtc, DateTimeOffset utcNow)
+    {
+        if (Status != BookingStatus.PendingPayment || ExpiresAtUtc is null || ExpiresAtUtc <= utcNow)
+            throw new InvalidOperationException("Only a live hold can be extended.");
+        if (untilUtc <= ExpiresAtUtc) return;
+        ExpiresAtUtc = untilUtc;
+        UpdatedAtUtc = utcNow;
+    }
+
     public void Confirm(DateTimeOffset utcNow)
     {
         if (Status != BookingStatus.PendingPayment)

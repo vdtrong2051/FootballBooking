@@ -12,7 +12,8 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/payments")]
 [Authorize(Policy = "CanManagePayments")]
-public sealed class PaymentsController(IBookingService bookingService, IPaymentAttemptService paymentAttempts) : Controller
+public sealed class PaymentsController(IBookingService bookingService, IPaymentAttemptService paymentAttempts,
+    ITransferRefundService refunds) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -24,6 +25,7 @@ public sealed class PaymentsController(IBookingService bookingService, IPaymentA
             new("Thanh toán")
         };
 
+        await refunds.ProcessOverdueAsync(cancellationToken);
         ViewData["GD2Attempts"] = await paymentAttempts.ListRecentAsync(100, cancellationToken);
         return View(new PaymentListViewModel
         {
@@ -36,9 +38,7 @@ public sealed class PaymentsController(IBookingService bookingService, IPaymentA
     public async Task<IActionResult> Confirm(Guid id, string externalReference, long receivedAmount, CancellationToken cancellationToken)
     {
         // Operator must FIRST verify transfer/receipt outside the website.
-        var actor = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedId)
-            ? parsedId : (Guid?)null;
-        var result = await paymentAttempts.ConfirmAsync(id, externalReference, receivedAmount, actor, cancellationToken);
+        var result = await paymentAttempts.ConfirmAsync(id, externalReference, receivedAmount, CurrentUserId(), cancellationToken);
         TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
             ? result.Attempt?.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.NeedsReconciliation
                 ? "Cần đối soát/hoàn tiền thủ công; booking KHÔNG được xác nhận."
@@ -46,4 +46,25 @@ public sealed class PaymentsController(IBookingService bookingService, IPaymentA
             : result.Error;
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost("attempts/{id:guid}/refund")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Refund(Guid id, string? refundReference, long amount, CancellationToken cancellationToken)
+        => ShowResult(await refunds.CompleteAsync(id, refundReference, amount, CurrentUserId(), cancellationToken),
+            "Đã ghi nhận hoàn tiền cho khách.");
+
+    [HttpPost("attempts/{id:guid}/not-received")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> NotReceived(Guid id, CancellationToken cancellationToken)
+        => ShowResult(await refunds.CloseAsNotReceivedAsync(id, CurrentUserId(), cancellationToken),
+            "Đã đóng yêu cầu: không có khoản tiền cần hoàn.");
+
+    private RedirectToActionResult ShowResult(PaymentAttemptResult result, string success)
+    {
+        TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? success : result.Error;
+        return RedirectToAction(nameof(Index));
+    }
+
+    private Guid? CurrentUserId()
+        => Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 }

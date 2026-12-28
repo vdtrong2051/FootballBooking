@@ -252,7 +252,7 @@ public sealed class FieldRoutesTests
         Assert.Equal(FootballBooking.Domain.Bookings.BookingStatus.PendingPayment, scheduleModel.Status);
         Assert.Equal("2026-07-26", scheduleModel.InitialDateText);
 
-        var bookingsController = new FootballBooking.Web.Areas.Admin.Controllers.BookingsController(bookingService, fieldService, clock);
+        var bookingsController = ActivatorUtilities.CreateInstance<FootballBooking.Web.Areas.Admin.Controllers.BookingsController>(scope.ServiceProvider);
         var createResult = Assert.IsType<Microsoft.AspNetCore.Mvc.ViewResult>(
             await bookingsController.Create(fieldId, "2026-07-26", 1080, CancellationToken.None));
         var createModel = Assert.IsType<FootballBooking.Web.ViewModels.Bookings.BookingCreateViewModel>(createResult.Model);
