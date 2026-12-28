@@ -22,7 +22,29 @@ public interface IBookingService
     Task<BookingDetailDto?> GetBookingByCodeAsync(string bookingCode, CancellationToken cancellationToken = default);
     Task<BookingDetailDto?> LookupBookingAsync(BookingLookupQuery query, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<BookingSummaryDto>> ListCustomerBookingsAsync(Guid customerUserId, string? customerPhone, CancellationToken cancellationToken = default);
+    Task<PagedResult<BookingSummaryDto>> ListCustomerBookingsPagedAsync(Guid customerUserId, int page, int pageSize, CancellationToken cancellationToken = default)
+        => ListCustomerBookingsPagedDefaultAsync(customerUserId, page, pageSize, cancellationToken);
     Task<IReadOnlyList<BookingSummaryDto>> ListAdminBookingsAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default);
+    Task<PagedResult<BookingSummaryDto>> ListAdminBookingsPagedAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, int page, int pageSize, CancellationToken cancellationToken = default)
+        => ListAdminBookingsPagedDefaultAsync(bookingDate, fieldId, status, page, pageSize, cancellationToken);
+    Task<IReadOnlyList<BookingSummaryDto>> ListScheduleWorkBookingsAsync(DateOnly fromDate, DateOnly toDateExclusive, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default)
+        => ListAdminBookingsAsync(null, fieldId, status, cancellationToken);
+
+    private async Task<PagedResult<BookingSummaryDto>> ListCustomerBookingsPagedDefaultAsync(Guid customerUserId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var all = await ListCustomerBookingsAsync(customerUserId, null, cancellationToken);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+        return new PagedResult<BookingSummaryDto>(all.Skip((safePage - 1) * safeSize).Take(safeSize).ToArray(), safePage, safeSize, all.Count);
+    }
+
+    private async Task<PagedResult<BookingSummaryDto>> ListAdminBookingsPagedDefaultAsync(DateOnly? bookingDate, Guid? fieldId, BookingStatus? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var all = await ListAdminBookingsAsync(bookingDate, fieldId, status, cancellationToken);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+        return new PagedResult<BookingSummaryDto>(all.Skip((safePage - 1) * safeSize).Take(safeSize).ToArray(), safePage, safeSize, all.Count);
+    }
     Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(DateOnly startDate, DateOnly endDateExclusive, Guid? fieldId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ScheduleEventDto>> ListScheduleEventsAsync(DateOnly startDate, DateOnly endDateExclusive, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken = default);
     Task<BookingDetailDto?> GetAdminBookingAsync(Guid id, CancellationToken cancellationToken = default);

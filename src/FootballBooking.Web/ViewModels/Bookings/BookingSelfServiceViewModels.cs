@@ -24,9 +24,12 @@ public sealed class RescheduleFormViewModel
 public sealed class GuestOtpFormViewModel
 {
     public required string BookingCode { get; init; }
-    [Required]
+    [Required(ErrorMessage = "Vui lòng nhập số điện thoại đã đặt.")]
     public string Phone { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
+    public bool PhoneSubmitted { get; set; }
+    public int CooldownSecondsRemaining { get; set; }
+    public bool IsDemoAlertMode { get; set; }
 }
 
 public sealed class RecurringCreateViewModel

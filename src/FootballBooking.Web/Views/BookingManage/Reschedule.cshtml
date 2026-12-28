@@ -13,7 +13,6 @@
             <p class="mt-2 text-sm text-muted">@booking.BookingCode · @booking.FieldName · @VietnameseDisplay.Date(booking.BookingDate) @VietnameseDisplay.Minute(booking.StartMinute) – @VietnameseDisplay.Minute(booking.EndMinute)</p>
             <p class="mt-2 text-sm text-muted">Chỉ đổi lịch trước giờ chơi tối thiểu 12 giờ, giữ nguyên sân và thời lượng. Không tự hoàn tiền; nếu thiếu cọc hoặc cần hoàn tiền, vui lòng liên hệ nhân viên.</p>
         </div>
-        @if (TempData["ErrorMessage"] is string error) { <p class="rounded-lg bg-red-50 p-3 text-red-800">@error</p> }
         <form class="fb-card space-y-4 p-5" action="@url" method="post">
             @Html.AntiForgeryToken()
             <div asp-validation-summary="All" class="text-sm text-red-700"></div>

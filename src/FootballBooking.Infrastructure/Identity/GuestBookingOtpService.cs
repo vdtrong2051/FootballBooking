@@ -11,25 +11,46 @@ namespace FootballBooking.Infrastructure.Identity;
 public sealed class GuestBookingOtpService(ApplicationDbContext db, IPhoneSmsSender sms,
     IDataProtectionProvider protection, ISystemClock clock)
 {
+    public static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
     private readonly IDataProtector _protector = protection.CreateProtector("FootballBooking.GD5D.GuestOTP.v1");
+
+    public bool IsSmsConfigured => sms.IsConfigured;
+    public bool IsDemoAlertMode => sms.IsDemoAlertMode;
 
     public async Task<(bool Ok, string Message)> SendAsync(string bookingCode, string? phone, CancellationToken ct)
     {
-        if (!sms.IsConfigured) return (false, "SMS chưa được cấu hình. Vui lòng liên hệ nhân viên.");
+        var result = await SendWithResultAsync(bookingCode, phone, ct);
+        return (result.Succeeded, result.Message);
+    }
+
+    public async Task<OtpSendResult> SendWithResultAsync(string bookingCode, string? phone, CancellationToken ct)
+    {
+        if (!sms.IsConfigured)
+            return new OtpSendResult(false, false, "Dịch vụ SMS chưa được cấu hình. Vui lòng liên hệ nhân viên.");
+
         var normalized = VietnamPhone.Normalize(phone);
         // Uniform message to avoid revealing which booking codes or phone numbers exist.
         const string generic = "Nếu mã đặt và số điện thoại khớp, OTP sẽ được gửi trong ít phút.";
-        if (normalized is null) return (true, generic);
+        if (normalized is null)
+            return new OtpSendResult(true, false, generic);
+
         var booking = await db.Bookings.AsNoTracking()
             .FirstOrDefaultAsync(x => x.BookingCode == bookingCode &&
                 x.CustomerPhoneNormalized == normalized && x.Source == BookingSource.GuestWeb &&
                 x.CustomerUserId == null && x.Status == BookingStatus.Confirmed, ct);
-        if (booking is null) return (true, generic);
+        if (booking is null)
+            return new OtpSendResult(true, false, generic);
 
         var old = await db.GuestBookingOtpChallenges.FindAsync([booking.Id], ct);
         var now = clock.UtcNow;
-        if (old is not null && now - old.SentAtUtc < TimeSpan.FromSeconds(60)) return (true, generic);
+        if (old is not null && now - old.SentAtUtc < Cooldown)
+        {
+            var remaining = (int)Math.Ceiling((Cooldown - (now - old.SentAtUtc)).TotalSeconds);
+            return new OtpSendResult(true, false, generic, remaining);
+        }
+
         var code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6");
+        var encrypted = _protector.Protect(code);
         try
         {
             await sms.SendAsync(normalized,
@@ -37,15 +58,19 @@ public sealed class GuestBookingOtpService(ApplicationDbContext db, IPhoneSmsSen
         }
         catch
         {
-            return (false, "Không gửi được SMS; vui lòng thử lại.");
+            return new OtpSendResult(false, false, "Không gửi được SMS; vui lòng thử lại.");
         }
-        var encrypted = _protector.Protect(code);
+
         if (old is null)
             db.GuestBookingOtpChallenges.Add(new GuestBookingOtpChallenge(booking.Id, normalized, encrypted, now));
         else
             old.Renew(normalized, encrypted, now);
         await db.SaveChangesAsync(ct);
-        return (true, generic);
+
+        var msg = sms.IsDemoAlertMode
+            ? "Đã tạo mã OTP chế độ Demo. Vui lòng xem hộp thoại thông báo trên màn hình."
+            : generic;
+        return new OtpSendResult(true, true, msg, (int)Cooldown.TotalSeconds, sms.IsDemoAlertMode ? code : null);
     }
 
     public async Task<Guid?> VerifyAsync(string bookingCode, string? phone, string? suppliedCode, CancellationToken ct)

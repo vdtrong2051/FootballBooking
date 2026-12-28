@@ -20,8 +20,6 @@
   .fb4b-booking-head .fb-container { padding-top: 2.75rem; padding-bottom: 2.25rem; }
   .fb4b-booking-head h1 { max-width: 45rem; font-size: clamp(1.9rem,3.4vw,2.65rem); letter-spacing: -.04em; line-height: 1.15; }
   .fb4b-booking-head .fb-container > p:nth-of-type(2) { max-width: 48rem; }
-  .fb4b-stepper > div { min-width:0; min-height: 5.2rem; border-radius: 1rem; border: 1px solid #e2e9e4; background: rgba(255,255,255,.9); padding: 1rem; box-shadow: 0 4px 16px rgba(15,35,23,.035); }
-  .fb4b-stepper > div:first-child { background: #eaf9ef; border-color: #9cdbb3; box-shadow: inset 3px 0 0 #16803d; }
   .fb4b-stepper p { line-height: 1.35; }
   .fb4b-booking-shell { gap: 1.5rem; align-items: start; }
   .fb4b-booking-form, .fb4b-quote-aside .fb-card, .fb4b-success-card,

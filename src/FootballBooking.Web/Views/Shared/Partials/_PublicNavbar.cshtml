@@ -10,7 +10,7 @@
     var internalUser = User.IsInRole(ApplicationRoles.Owner) || User.IsInRole(ApplicationRoles.Staff);
 }
 <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-lg">
-    <nav class="fb-container flex min-h-16 items-center justify-between gap-3" aria-label="Điều hướng công khai">
+    <nav class="fb-public-navbar fb-container flex min-h-16 items-center justify-between gap-3" aria-label="Điều hướng công khai">
         <partial name="Partials/_BrandLogo" />
 
         <div class="hidden items-center gap-5 lg:flex xl:gap-6">
@@ -58,9 +58,12 @@
             }
             else
             {
-                <a class="fb-button fb-button-secondary" href="/account/login">Đăng nhập</a>
+                <a class="fb-button fb-button-secondary fb-public-login" href="/account/login" aria-label="Đăng nhập" title="Đăng nhập">
+                    <span class="fb-public-login-icon" aria-hidden="true"><partial name="Partials/_HeroIcon" model='new HeroIconViewModel("user", "h-5 w-5")' /></span>
+                    <span class="fb-public-login-label">Đăng nhập</span>
+                </a>
             }
-            <button type="button" class="fb-button fb-button-secondary px-3 lg:hidden" aria-label="Mở menu" data-hs-overlay="#public-mobile-menu">
+            <button type="button" class="fb-button fb-button-secondary fb-button-icon lg:hidden" aria-label="Mở menu" data-hs-overlay="#public-mobile-menu">
                 <partial name="Partials/_HeroIcon" model='new HeroIconViewModel("menu", "h-5 w-5")' />
             </button>
         </div>

@@ -9,9 +9,11 @@
 <body class="min-h-screen">
     <partial name="Partials/_PublicNavbar" />
     <main id="main-content">
+        <div class="fb-container"><partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" /></div>
         @RenderBody()
     </main>
     <partial name="Partials/_PublicFooter" />
+    <partial name="~/Views/Shared/Partials/_ConfirmationModal.cshtml" model='new ConfirmationModalViewModel("confirmation-dialog", "Xác nhận thao tác", "Bạn có chắc chắn muốn tiếp tục?", "Xác nhận")' />
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

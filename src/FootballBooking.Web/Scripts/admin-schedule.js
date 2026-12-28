@@ -46,19 +46,35 @@ if (calendarElement) {
   const initialDate = calendarElement.dataset.initialDate;
   const calendarError = document.getElementById("fb4c-calendar-error");
   let compactView = window.matchMedia("(max-width: 767px)").matches;
+  const businessNowIso = (() => {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    const p = Object.fromEntries(formatter.formatToParts(new Date()).map(x => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+  })();
 
   const calendar = new Calendar(calendarElement, {
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
     initialView: compactView ? "timeGridDay" : "timeGridWeek",
     initialDate,
+    now: businessNowIso,
     locale: viLocale,
     firstDay: 1,
     nowIndicator: true,
     selectable: true,
     allDaySlot: false,
     slotMinTime: "06:00:00",
-    slotMaxTime: "23:30:00",
+    slotMaxTime: "24:00:00",
     slotDuration: "00:30:00",
+    slotEventOverlap: false,
     height: "auto",
     expandRows: true,
     windowResize: () => {
@@ -94,7 +110,12 @@ if (calendarElement) {
       const prefix = props.fieldName ? props.fieldName + " · " : "";
       const name = info.event.title.startsWith(prefix) ? info.event.title.slice(prefix.length) : info.event.title;
       const body = document.createElement("div");
-      body.className = "fb-schedule-event-content";
+      const duration = info.event.start && info.event.end ? info.event.end - info.event.start : 0;
+      body.className = "fb-schedule-event-content"
+        + (duration > 0 && duration <= 3600000 ? " fb-schedule-event-short" : "")
+        + (duration > 0 && duration <= 1800000 ? " fb-schedule-event-tiny" : "");
+      const full = document.createElement("div");
+      full.className = "fb-schedule-event-full";
       const time = document.createElement("span");
       time.className = "fb-schedule-event-time";
       time.textContent = info.timeText;
@@ -104,7 +125,23 @@ if (calendarElement) {
       const detail = document.createElement("span");
       detail.className = "fb-schedule-event-detail";
       detail.textContent = [props.fieldName, props.status].filter(Boolean).join(" · ");
-      body.append(time, customer, detail);
+      full.append(time, customer, detail);
+      const compact = document.createElement("div");
+      compact.className = "fb-schedule-event-compact";
+      const startText = info.timeText.match(/\d{1,2}:\d{2}/)?.[0] || info.timeText;
+      const compactTime = document.createElement("span");
+      compactTime.textContent = startText;
+      const compactField = document.createElement("strong");
+      compactField.textContent = props.fieldName || name;
+      compact.append(compactTime, compactField);
+      const timeOnly = document.createElement("span");
+      timeOnly.className = "fb-schedule-event-time-only";
+      timeOnly.textContent = startText;
+      const marker = document.createElement("span");
+      marker.className = "fb-schedule-event-marker";
+      marker.textContent = "●";
+      marker.setAttribute("aria-hidden", "true");
+      body.append(full, compact, timeOnly, marker);
       return { domNodes: [body] };
     },
     events: (info, successCallback, failureCallback) => {
@@ -143,15 +180,21 @@ if (calendarElement) {
         });
     },
     dateClick: (info) => {
-      const clickedDate = info.date;
-      const yyyyMmDd = `${clickedDate.getFullYear()}-${String(clickedDate.getMonth() + 1).padStart(2, "0")}-${String(clickedDate.getDate()).padStart(2, "0")}`;
-      const startMinute = clickedDate.getHours() * 60 + clickedDate.getMinutes();
+      // FullCalendar events use floating Asia/Ho_Chi_Minh ISO strings. Parse dateStr directly
+      // so the selected business date/time never shifts when the browser runs in another timezone.
+      const match = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/.exec(info.dateStr || "");
+      const yyyyMmDd = match
+        ? match[1]
+        : `${info.date.getFullYear()}-${String(info.date.getMonth() + 1).padStart(2, "0")}-${String(info.date.getDate()).padStart(2, "0")}`;
+      const startMinute = match && match[2] !== undefined
+        ? Number(match[2]) * 60 + Number(match[3])
+        : info.date.getHours() * 60 + info.date.getMinutes();
       const targetUrl = new URL(createUrl, window.location.origin);
       if (fieldId) {
         targetUrl.searchParams.set("fieldId", fieldId);
       }
       targetUrl.searchParams.set("date", yyyyMmDd);
-      if (startMinute >= 360 && startMinute <= 1350) {
+      if (startMinute >= 0 && startMinute < 1440) {
         targetUrl.searchParams.set("startMinute", String(startMinute));
       }
       window.location.assign(targetUrl.toString());
@@ -176,9 +219,23 @@ if (calendarElement) {
         .join(" | ");
       if (details) {
         info.el.setAttribute("title", details);
+        info.el.setAttribute("aria-label", details);
       }
     },
   });
 
   calendar.render();
+  if (typeof ResizeObserver !== "undefined") {
+    let lastWidth = 0;
+    let frame = 0;
+    const observer = new ResizeObserver(entries => {
+      const width = Math.round(entries[0]?.contentRect.width || 0);
+      if (!width || width === lastWidth) return;
+      lastWidth = width;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => calendar.updateSize());
+    });
+    observer.observe(calendarElement);
+    window.addEventListener("pagehide", () => { observer.disconnect(); cancelAnimationFrame(frame); }, { once: true });
+  }
 }

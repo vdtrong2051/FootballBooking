@@ -7,7 +7,7 @@
 <section class="fb4c-catalog fb-card p-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-xl font-semibold text-ink">Dịch vụ</h1>
+    <h1 class="text-xl font-semibold text-ink">Dịch vụ</h1>
             <p class="mt-1 text-sm text-muted">Danh mục dịch vụ dùng trong form đặt sân và chuẩn bị vận hành.</p>
         </div>
         <a class="fb-button fb-button-primary justify-center" href="/admin/services/create">Thêm dịch vụ</a>
@@ -47,7 +47,7 @@
                             <td data-label="Thao tác" class="fb4c-actions-cell py-2 text-right whitespace-nowrap">
                                 <div class="flex justify-end gap-2">
                                     <a class="fb-button fb-button-secondary px-3 py-1.5 text-xs" href="/admin/services/@service.Id/edit">Sửa</a>
-                                    <form method="post" action="/admin/services/@service.Id/toggle">
+                                    <form method="post" action="/admin/services/@service.Id/toggle" data-confirm-trigger="Thay đổi trạng thái dịch vụ này?">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="isActive" value="@(!service.IsActive)" />
                                         <button class="fb-button @(service.IsActive ? "fb-button-danger" : "fb-button-secondary") px-3 py-1.5 text-xs" type="submit">@(service.IsActive ? "Tạm dừng" : "Mở lại")</button>

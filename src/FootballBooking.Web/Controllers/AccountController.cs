@@ -5,6 +5,7 @@ using FootballBooking.Domain.Users;
 using FootballBooking.Infrastructure.Identity;
 using FootballBooking.Web.ViewModels.Account;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,8 +18,11 @@ public sealed class AccountController(
     SignInManager<ApplicationUser> signInManager,
     RoleManager<IdentityRole<Guid>> roleManager,
     IBookingService bookingService,
-    PhoneOtpService phoneOtpService) : Controller
+    PhoneOtpService phoneOtpService,
+    IDataProtectionProvider? dataProtectionProvider = null) : Controller
 {
+    private const string DemoFlowRegister = "register-otp";
+
     [HttpGet("login")]
     [AllowAnonymous]
     public IActionResult Login(string? returnUrl = null)
@@ -47,11 +51,21 @@ public sealed class AccountController(
                 candidate => candidate.PhoneNumber == identifier || candidate.UserName == identifier,
                 cancellationToken);
 
-        if (user is null || user.AccountStatus != AccountStatus.Active)
+        if (user is null)
         {
             ModelState.AddModelError(string.Empty, "Thông tin đăng nhập không đúng hoặc tài khoản chưa kích hoạt.");
             return View(model);
         }
+
+        if (user.AccountStatus != AccountStatus.Active)
+        {
+            ModelState.AddModelError(string.Empty,
+                user.PhoneNumberConfirmed
+                    ? "Tài khoản hiện đang tạm khóa. Vui lòng liên hệ quản trị viên."
+                    : "Tài khoản chưa hoàn tất xác thực số điện thoại. Vui lòng đăng ký lại với đúng email và số điện thoại hoặc liên hệ quản trị viên.");
+            return View(model);
+        }
+
         if (await userManager.IsInRoleAsync(user, ApplicationRoles.Customer))
         {
             var phone = VietnamPhone.Normalize(user.PhoneNumber);
@@ -109,11 +123,48 @@ public sealed class AccountController(
             ModelState.AddModelError(nameof(model.PhoneNumber), "Số điện thoại Việt Nam không hợp lệ.");
             return View(model);
         }
-        if (await userManager.FindByEmailAsync(email) is not null)
+
+        // Fail fast BEFORE creating any user row or reserving the phone login when SMS is unavailable.
+        if (!phoneOtpService.IsSmsConfigured)
         {
+            ModelState.AddModelError(string.Empty,
+                "Hiện chưa thể gửi mã OTP vì dịch vụ SMS chưa được cấu hình. Tài khoản chưa được tạo; vui lòng thử lại sau hoặc liên hệ quản trị viên.");
+            return View(model);
+        }
+
+        var existingByEmail = await userManager.FindByEmailAsync(email);
+        if (existingByEmail is not null)
+        {
+            // Recoverable registration: if the SAME email + phone belongs to an unverified Inactive customer,
+            // resume OTP verification instead of dead-ending the user permanently.
+            var phoneOwner = await userManager.FindByLoginAsync("FootballBooking.Phone", phone);
+            if (existingByEmail.AccountStatus == AccountStatus.Inactive
+                && !existingByEmail.PhoneNumberConfirmed
+                && string.Equals(VietnamPhone.Normalize(existingByEmail.PhoneNumber), phone, StringComparison.Ordinal)
+                && (phoneOwner is null || phoneOwner.Id == existingByEmail.Id)
+                && await userManager.IsInRoleAsync(existingByEmail, ApplicationRoles.Customer))
+            {
+                var resent = await phoneOtpService.SendWithResultAsync(existingByEmail, cancellationToken);
+                if (resent.Succeeded)
+                {
+                    if (dataProtectionProvider is not null && resent.DemoOtpCode is not null)
+                        DemoOtpBridge.Issue(dataProtectionProvider, Request, Response, DemoFlowRegister, existingByEmail.Id.ToString("N"), resent.DemoOtpCode);
+                    TempData["WarningMessage"] = "Tài khoản này đã đăng ký nhưng chưa xác thực số điện thoại. " + resent.Message;
+                }
+                else
+                {
+                    TempData[resent.CooldownSecondsRemaining > 0 ? "WarningMessage" : "ErrorMessage"] =
+                        "Tài khoản đang chờ xác thực số điện thoại. " + resent.Message;
+                    if (resent.CooldownSecondsRemaining == 0)
+                        TempData["OtpDeliveryFailed"] = "true";
+                }
+                return RedirectToAction(nameof(VerifyPhone), new { userId = existingByEmail.Id, returnUrl = model.ReturnUrl });
+            }
+
             ModelState.AddModelError(nameof(model.Email), "Email đã được đăng ký. Vui lòng đăng nhập.");
             return View(model);
         }
+
         if (await userManager.FindByLoginAsync("FootballBooking.Phone", phone) is not null
             || await userManager.Users.AnyAsync(u => u.PhoneNumber == phone, cancellationToken))
         {
@@ -151,8 +202,6 @@ public sealed class AccountController(
             return View(model);
         }
 
-        // Uses AspNetUserLogins' existing UNIQUE(LoginProvider, ProviderKey) index.
-        // This reserves the normalized phone without adding a schema migration.
         var reserved = await userManager.AddLoginAsync(user,
             new UserLoginInfo("FootballBooking.Phone", phone, "Phone reservation"));
         if (!reserved.Succeeded)
@@ -161,6 +210,7 @@ public sealed class AccountController(
             ModelState.AddModelError(nameof(model.PhoneNumber), "Số điện thoại đã được đăng ký.");
             return View(model);
         }
+
         var roleResult = await userManager.AddToRoleAsync(user, ApplicationRoles.Customer);
         if (!roleResult.Succeeded)
         {
@@ -168,8 +218,20 @@ public sealed class AccountController(
             ModelState.AddModelError(string.Empty, "Không thể tạo tài khoản lúc này.");
             return View(model);
         }
-        var sent = await phoneOtpService.SendAsync(user, cancellationToken);
-        if (!sent.Success) TempData["ErrorMessage"] = sent.Error;
+
+        var sent = await phoneOtpService.SendWithResultAsync(user, cancellationToken);
+        if (sent.Succeeded)
+        {
+            if (dataProtectionProvider is not null && sent.DemoOtpCode is not null)
+                DemoOtpBridge.Issue(dataProtectionProvider, Request, Response, DemoFlowRegister, user.Id.ToString("N"), sent.DemoOtpCode);
+            TempData["SuccessMessage"] = sent.Message;
+        }
+        else
+        {
+            TempData["ErrorMessage"] = sent.Message;
+            TempData["OtpDeliveryFailed"] = "true";
+        }
+
         return RedirectToAction(nameof(VerifyPhone), new { userId = user.Id, returnUrl = model.ReturnUrl });
     }
 
@@ -177,11 +239,29 @@ public sealed class AccountController(
     [AllowAnonymous]
     public async Task<IActionResult> VerifyPhone(Guid userId, string? returnUrl = null)
     {
+        Response.Headers.CacheControl = "no-store";
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null || user.PhoneNumberConfirmed || user.AccountStatus != AccountStatus.Inactive)
             return NotFound();
-        return View(new PhoneVerificationViewModel { UserId = userId, ReturnUrl = returnUrl,
-            MaskedPhone = "******" + (user.PhoneNumber?.Length >= 4 ? user.PhoneNumber[^4..] : "") });
+
+        var demoCode = phoneOtpService.IsDemoAlertMode && dataProtectionProvider is not null
+            ? DemoOtpBridge.Consume(dataProtectionProvider, Request, Response, DemoFlowRegister, userId.ToString("N"))
+            : null;
+        ViewData["IsDemoAlertMode"] = phoneOtpService.IsDemoAlertMode;
+        ViewData["DemoOtpCode"] = demoCode;
+
+        var cooldown = await phoneOtpService.GetCooldownSecondsRemainingAsync(user);
+        var failed = string.Equals(TempData["OtpDeliveryFailed"] as string, "true", StringComparison.Ordinal);
+
+        return View(new PhoneVerificationViewModel
+        {
+            UserId = userId,
+            ReturnUrl = returnUrl,
+            MaskedPhone = "******" + (user.PhoneNumber?.Length >= 4 ? user.PhoneNumber[^4..] : ""),
+            CooldownSecondsRemaining = cooldown,
+            DeliveryFailed = failed,
+            IsDemoAlertMode = phoneOtpService.IsDemoAlertMode
+        });
     }
 
     [HttpPost("verify-phone")]
@@ -190,10 +270,16 @@ public sealed class AccountController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> VerifyPhone(PhoneVerificationViewModel model)
     {
+        Response.Headers.CacheControl = "no-store";
         var user = await userManager.FindByIdAsync(model.UserId.ToString());
         if (user is null || user.PhoneNumberConfirmed || user.AccountStatus != AccountStatus.Inactive)
             return NotFound();
+
         model.MaskedPhone = "******" + (user.PhoneNumber?.Length >= 4 ? user.PhoneNumber[^4..] : "");
+        model.IsDemoAlertMode = phoneOtpService.IsDemoAlertMode;
+        model.CooldownSecondsRemaining = await phoneOtpService.GetCooldownSecondsRemainingAsync(user);
+        ViewData["IsDemoAlertMode"] = model.IsDemoAlertMode;
+
         if (!ModelState.IsValid) return View(model);
         var result = await phoneOtpService.VerifyAsync(user, model.Code);
         if (!result.Success)
@@ -201,6 +287,7 @@ public sealed class AccountController(
             ModelState.AddModelError(nameof(model.Code), result.Error);
             return View(model);
         }
+
         await signInManager.SignInAsync(user, isPersistent: false);
         TempData["SuccessMessage"] = "Số điện thoại đã được xác thực. Tài khoản đã kích hoạt.";
         return RedirectToLocal(model.ReturnUrl);
@@ -215,9 +302,21 @@ public sealed class AccountController(
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null || user.PhoneNumberConfirmed || user.AccountStatus != AccountStatus.Inactive)
             return NotFound();
-        var result = await phoneOtpService.SendAsync(user, cancellationToken);
-        TempData[result.Success ? "SuccessMessage" : "ErrorMessage"] = result.Success
-            ? "Đã gửi lại mã xác thực." : result.Error;
+
+        var result = await phoneOtpService.SendWithResultAsync(user, cancellationToken);
+        if (result.Succeeded)
+        {
+            if (dataProtectionProvider is not null && result.DemoOtpCode is not null)
+                DemoOtpBridge.Issue(dataProtectionProvider, Request, Response, DemoFlowRegister, userId.ToString("N"), result.DemoOtpCode);
+            TempData["SuccessMessage"] = result.Message;
+        }
+        else
+        {
+            TempData[result.CooldownSecondsRemaining > 0 ? "WarningMessage" : "ErrorMessage"] = result.Message;
+            if (result.CooldownSecondsRemaining == 0)
+                TempData["OtpDeliveryFailed"] = "true";
+        }
+
         return RedirectToAction(nameof(VerifyPhone), new { userId, returnUrl });
     }
 
@@ -251,7 +350,7 @@ public sealed class AccountController(
 
     [HttpGet("bookings")]
     [Authorize]
-    public async Task<IActionResult> Bookings(CancellationToken cancellationToken)
+    public async Task<IActionResult> Bookings(int page = 1, CancellationToken cancellationToken = default)
     {
         var userIdText = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!Guid.TryParse(userIdText, out var userId))
@@ -268,15 +367,20 @@ public sealed class AccountController(
             if (!user.PhoneNumberConfirmed || phoneOwner?.Id != user.Id)
                 return Forbid();
         }
-        // Account history is linked ONLY by verified identity, not by a matching phone.
-        var bookings = await bookingService.ListCustomerBookingsAsync(userId, null, cancellationToken);
+
+        const int pageSize = 20;
+        var safePage = Math.Max(1, page);
+        var paged = await bookingService.ListCustomerBookingsPagedAsync(userId, safePage, pageSize, cancellationToken);
 
         return View(new CustomerBookingsViewModel
         {
             CustomerName = user?.FullName ?? User.Identity?.Name ?? "Khách hàng",
             CustomerPhone = user?.PhoneNumber,
             CustomerEmail = user?.Email,
-            Bookings = bookings
+            Bookings = paged.Items,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount
         });
     }
 

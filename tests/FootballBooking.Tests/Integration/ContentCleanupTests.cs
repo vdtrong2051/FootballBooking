@@ -10,7 +10,7 @@ namespace FootballBooking.Tests.Integration;
 public sealed class ContentCleanupTests
 {
     [Fact]
-    public async Task Contact_ShowsThePhoneNumberInsteadOfAFormThatSendsNothing()
+    public async Task Contact_ShowsNoMadeUpDetailsAndNoFormThatSendsNothing()
     {
         await using var app = await BookingWebApp.CreateAsync();
         using var client = app.CreateClient();
@@ -20,7 +20,8 @@ public sealed class ContentCleanupTests
         Assert.DoesNotContain("<form", page);
         Assert.DoesNotContain("Nguyễn Minh Tuấn", page);
         Assert.DoesNotContain("phiên bản phát triển", page);
-        Assert.Contains("href=\"tel:0901234567\"", page);
+        Assert.DoesNotContain("0901 234 567", page);
+        Assert.Contains("href=\"/booking/lookup\"", page);
     }
 
     [Theory]
@@ -85,7 +86,7 @@ public sealed class ContentCleanupTests
 
         var html = await BookingWebApp.GetPageAsync(client, $"/admin/fields/{fieldId}{page}");
 
-        var days = Regex.Matches(html, "<span class=\"font-medium[^\"]*\">(Thứ (?:hai|ba|tư|năm|sáu|bảy)|Chủ nhật)</span>").Select(x => x.Groups[1].Value);
+        var days = Regex.Matches(html, "<span class=\"[^\"]*font-medium[^\"]*\">(Thứ (?:hai|ba|tư|năm|sáu|bảy)|Chủ nhật)</span>").Select(x => x.Groups[1].Value);
         Assert.Equal(["Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy", "Chủ nhật"], days);
     }
 }

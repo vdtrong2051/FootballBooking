@@ -5,13 +5,19 @@ namespace FootballBooking.Infrastructure.Data;
 
 public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
 {
-    private const string DefaultDevelopmentConnectionString =
-        "Server=localhost;Port=3306;Database=football_booking;User=footballbooking;Password=footballbooking;SslMode=Preferred";
+    public static string ResolveConnectionString(string? designTimeConnection, string? applicationConnection)
+    {
+        if (!string.IsNullOrWhiteSpace(designTimeConnection)) return designTimeConnection;
+        if (!string.IsNullOrWhiteSpace(applicationConnection)) return applicationConnection;
+        throw new InvalidOperationException(
+            "Cần cấu hình FOOTBALLBOOKING_CONNECTION_STRING hoặc ConnectionStrings__DefaultConnection trước khi chạy EF.");
+    }
 
     public ApplicationDbContext CreateDbContext(string[] args)
     {
-        var connectionString = Environment.GetEnvironmentVariable("FOOTBALLBOOKING_CONNECTION_STRING")
-            ?? DefaultDevelopmentConnectionString;
+        var connectionString = ResolveConnectionString(
+            Environment.GetEnvironmentVariable("FOOTBALLBOOKING_CONNECTION_STRING"),
+            Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection"));
         var serverVersion = Environment.GetEnvironmentVariable("FOOTBALLBOOKING_MYSQL_VERSION")
             ?? new DatabaseOptions().ServerVersion;
 

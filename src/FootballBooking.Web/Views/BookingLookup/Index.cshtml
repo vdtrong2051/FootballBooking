@@ -8,7 +8,7 @@
 <section class="border-b border-line bg-white">
     <div class="fb-container py-8">
         <p class="text-sm font-semibold uppercase text-brand-800">Tra cứu đặt sân</p>
-        <h1 class="mt-2 text-3xl font-semibold text-ink">Kiểm tra thông tin đặt sân</h1>
+    <h1 class="mt-2 text-3xl font-semibold text-ink">Kiểm tra thông tin đặt sân</h1>
         <p class="mt-3 max-w-2xl text-sm leading-6 text-muted">Nhập mã đặt sân và số điện thoại đã dùng khi đặt sân. Hệ thống chỉ hiển thị đúng lượt đặt sân khớp cả hai thông tin.</p>
     </div>
 </section>
@@ -94,7 +94,7 @@
                 && Model.Result.CustomerUserId == currentUserId
                 && Model.Result.Status is (BookingStatus.PendingPayment or BookingStatus.Confirmed))
             {
-                <form class="mt-5 border-t border-line pt-4" method="post" action="/booking/@Model.Result.BookingCode/cancel">
+                <form class="mt-5 border-t border-line pt-4" method="post" action="/booking/@Model.Result.BookingCode/cancel" data-confirm-trigger="Gửi yêu cầu hủy lượt đặt sân này?">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="customerPhone" value="@Model.CustomerPhone" />
                     <label class="fb-label" for="cancellationReason">Lý do hủy</label>
@@ -106,4 +106,8 @@
     </section>
 </section>
 
-<partial name="_ValidationScriptsPartial" />
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -5,6 +5,7 @@
 @import "./public-refresh.css";
 @import "./gd4b-experience.css";
 @import "./gd4c-admin.css";
+@import "./responsive-actions.css";
 
 @source "../Views/**/*.cshtml";
 @source "../Areas/**/*.cshtml";
@@ -160,3 +161,25 @@
     @apply border-slate-300 bg-slate-100 text-slate-700;
   }
 }
+
+/* Native select behavior with one consistent indicator. */
+select.fb-input {
+  appearance: none;
+  min-height: 2.75rem;
+  padding: .5rem 2.5rem .5rem .75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235d6a63' stroke-width='1.6'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .75rem center;
+  background-size: 1.1rem;
+}
+input.fb-input:not([type=checkbox]):not([type=radio]), select.fb-input { min-height: 2.75rem; }
+.fb-brand { flex-shrink: 0; }
+.fb-brand > span:first-child { flex-shrink: 0; }
+.fb-brand-title { white-space: nowrap; }
+@media(max-width:420px) {
+  .fb-brand-subtitle { display: none; }
+  .fb-brand > span:first-child { width: 2.25rem; height: 2.25rem; }
+  .fb-brand { gap: .5rem; }
+}
+.fb-confirm-dialog { width: min(28rem, calc(100% - 2rem)); margin: auto; border: 0; padding: 0; background: transparent; }
+.fb-confirm-dialog::backdrop { background: rgb(15 23 42 / .5); }

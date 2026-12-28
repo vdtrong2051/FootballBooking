@@ -1,0 +1,90 @@
+/* Shared action sizing. Groups wrap as units when their available width changes. */
+.fb-button {
+  min-height: 2.5rem;
+  padding: .5rem 1rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.fb-button-primary { min-height: 2.75rem; }
+.fb-button:where(.min-h-9, .text-xs) { min-height: 2.25rem; padding: .375rem .75rem; }
+.fb-button-icon { width: 2.5rem; min-height: 2.5rem; padding: .5rem; }
+.fb-button svg, .fc-button svg { flex: none; }
+.fb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+:is(.flex, .inline-flex):has(> .fb-button) { flex-wrap: wrap; }
+form.grid > .fb-button { align-self: end; }
+.fb4c-page-heading { flex-wrap: wrap; }
+.fb4c-page-heading > div { min-width: 0; }
+.fb4c-reconciliation-panel .overflow-x-auto > table form { min-width: 0; width: auto; flex-wrap: wrap; }
+.fb4c-reconciliation-panel .overflow-x-auto > table form .fb-button { align-self: end; }
+.fb4c-reconciliation-panel .overflow-x-auto > table form input { min-width: 0; }
+
+.fc .fc-button {
+  min-height: 2.25rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.fc .fc-toolbar, .fc .fc-toolbar-chunk { flex-wrap: wrap; }
+
+.fb4c-schedule { container: schedule / inline-size; }
+.fb4c-schedule-card { container: schedule-filters / inline-size; }
+.fb4c-schedule-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; }
+.fb4c-schedule-heading > div:first-child { flex: 1 1 22rem; min-width: 0; }
+.fb4c-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: end; }
+.fb4c-filter-grid > div { min-width: 0; }
+.fb4c-filter-actions { align-self: end; }
+@container schedule-filters (min-width: 36rem) {
+  .fb4c-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container schedule-filters (min-width: 62rem) {
+  .fb4c-filter-grid { grid-template-columns: repeat(3, minmax(12rem, 1fr)) auto; }
+}
+.fb4c-schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.fb4c-ops-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; align-items: start; }
+.fb4c-ops-panel .fb-card + .fb-card { margin-top: 0; }
+@container schedule (min-width: 76rem) {
+  .fb4c-schedule-layout { grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem); }
+  .fb4c-ops-panel { grid-template-columns: minmax(0, 1fr); }
+}
+
+.fb4c-account-menu { position: relative; }
+.fb4c-user-chip { display: inline-flex; align-items: center; min-height: 2.5rem; cursor: pointer; white-space: nowrap; list-style: none; }
+.fb4c-user-chip::-webkit-details-marker { display: none; }
+.fb4c-account-label { display: none; overflow-wrap: anywhere; }
+.fb4c-sidebar-toggle { display: none; }
+.fb4c-account-popover { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 40; width: min(19rem, 80vw); padding: 1rem; border: 1px solid #dfe5df; border-radius: .65rem; background: white; box-shadow: 0 4px 16px #17231d1a; }
+.fb4c-topbar-inner > div:first-child { flex: 1 1 12rem; }
+.fb4c-topbar-tools { flex-wrap: wrap; }
+.fb-public-login-icon { display: none; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .fb4c-sidebar:not(.is-expanded) { width: 4.75rem; }
+  .fb4c-sidebar:not(.is-expanded) .fb4c-sidebar-brand { justify-content: center; padding-inline: .5rem; }
+  .fb4c-sidebar:not(.is-expanded) :is(.fb-brand-title, .fb-brand-subtitle, .fb4c-sidebar-intro, .fb4c-nav-label, .fb4c-nav-link > span, .fb4c-sidebar-toggle > span) { display: none; }
+  .fb4c-sidebar:not(.is-expanded) .fb4c-nav-link { justify-content: center; padding-inline: .5rem; }
+  .fb4c-sidebar:not(.is-expanded) .fb4c-nav-group + .fb4c-nav-group { margin-top: .5rem; padding-top: .5rem; }
+  .fb4c-sidebar-toggle { display: flex; align-items: center; gap: .5rem; margin: .5rem; }
+  .fb4c-sidebar:not(.is-expanded) .fb4c-sidebar-toggle { justify-content: center; width: 2.5rem; padding: .5rem; }
+}
+@media (min-width: 1280px) {
+  .fb4c-account-label { display: inline; white-space: normal; max-width: 18rem; }
+  .fb4c-account-short { display: none; }
+}
+@media (max-width: 639px) {
+  .fb4c-topbar-eyebrow { display: none; }
+  .fb4c-topbar-inner { gap: .5rem; padding-block: .5rem; }
+  .fb4c-topbar-inner > div:first-child { flex-basis: auto; }
+  .fb4c-topbar-tools { gap: .35rem; }
+}
+@media (max-width: 420px) {
+  .fb-public-navbar .fb-public-login { width: 2.5rem; min-height: 2.5rem; padding: .5rem; justify-content: center; }
+  .fb-public-navbar .fb-public-login-icon { display: inline-flex; }
+  .fb-public-navbar .fb-public-login-label { display: none; }
+}
+@media (max-width: 767px) {
+  .fb-customer-table, .fb-customer-table tbody { display: block; }
+  .fb-customer-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .fb-customer-table tr { display: block; padding: .5rem .75rem; border: 1px solid #dfe5df; border-radius: .5rem; }
+  .fb-customer-table td { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: .4rem 0; }
+  .fb-customer-table td::before { content: attr(data-label); color: #5d6a63; font-weight: 600; white-space: normal; }
+}

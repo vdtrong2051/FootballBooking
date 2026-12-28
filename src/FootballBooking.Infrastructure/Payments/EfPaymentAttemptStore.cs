@@ -1,3 +1,4 @@
+using FootballBooking.Application.Bookings;
 using FootballBooking.Application.Payments;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Payments;
@@ -29,15 +30,38 @@ public sealed class EfPaymentAttemptStore(ApplicationDbContext dbContext)
 
     public async Task<IReadOnlyList<(PaymentAttempt Attempt, string BookingCode, BookingStatus BookingStatus)>> ListRecentAttemptsAsync(int take, CancellationToken ct)
     {
-        var rows = await (
+        var paged = await ListRecentAttemptsPagedAsync(1, take, ct);
+        return paged.Items;
+    }
+
+    public async Task<PagedResult<(PaymentAttempt Attempt, string BookingCode, BookingStatus BookingStatus)>> ListRecentAttemptsPagedAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var safePage = Math.Max(1, page);
+        var query =
             from attempt in Db.PaymentAttempts.AsNoTracking()
             join booking in Db.Bookings.AsNoTracking() on attempt.BookingId equals booking.Id
-            orderby attempt.Status == PaymentAttemptStatus.TransferReported
-                || attempt.Status == PaymentAttemptStatus.RefundPending
-                || attempt.Status == PaymentAttemptStatus.NeedsReconciliation descending, attempt.CreatedAtUtc descending
-            select new { Attempt = attempt, booking.BookingCode, booking.Status })
-            .Take(take).ToListAsync(ct);
-        return rows.Select(x => (x.Attempt, x.BookingCode, x.Status)).ToArray();
+            select new { Attempt = attempt, booking.BookingCode, booking.Status };
+
+        var total = await query.CountAsync(ct);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)safeSize));
+        var effectivePage = Math.Min(safePage, totalPages);
+
+        var rows = await query
+            .OrderByDescending(x => x.Attempt.Status == PaymentAttemptStatus.TransferReported
+                || x.Attempt.Status == PaymentAttemptStatus.RefundPending
+                || x.Attempt.Status == PaymentAttemptStatus.NeedsReconciliation)
+            .ThenByDescending(x => x.Attempt.CreatedAtUtc)
+            .ThenByDescending(x => x.Attempt.Id)
+            .Skip((effectivePage - 1) * safeSize)
+            .Take(safeSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<(PaymentAttempt Attempt, string BookingCode, BookingStatus BookingStatus)>(
+            rows.Select(x => (x.Attempt, x.BookingCode, x.Status)).ToArray(),
+            effectivePage,
+            safeSize,
+            total);
     }
 
     public async Task<IReadOnlyList<PaymentAttempt>> ListOverdueTransfersAsync(DateTimeOffset now, CancellationToken ct)

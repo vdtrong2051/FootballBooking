@@ -1,8 +1,9 @@
+@inject FootballBooking.Application.Common.Time.ISystemClock SystemClock
 <footer class="mt-2 border-t border-line bg-white">
     <div class="fb-container grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
         <div><partial name="Partials/_BrandLogo" /><p class="mt-4 max-w-sm text-sm leading-7 text-muted">Sân bóng An Phú — đặt sân, xem lịch trống và tra cứu thông tin trong một trải nghiệm đơn giản.</p><a class="mt-4 inline-flex text-sm font-bold text-brand-800 hover:underline" href="/fields">Khám phá sân bóng →</a></div>
         <div><h2 class="text-sm font-bold text-ink">Khám phá</h2><ul class="mt-4 space-y-3 text-sm text-muted"><li><a class="hover:text-brand-800" href="/fields">Sân bóng</a></li><li><a class="hover:text-brand-800" href="/services">Dịch vụ</a></li><li><a class="hover:text-brand-800" href="/promotions">Khuyến mãi</a></li><li><a class="hover:text-brand-800" href="/booking">Đặt sân</a></li></ul></div>
         <div><h2 class="text-sm font-bold text-ink">Hỗ trợ</h2><ul class="mt-4 space-y-3 text-sm text-muted"><li><a class="hover:text-brand-800" href="/booking/lookup">Tra cứu đặt sân</a></li><li><a class="hover:text-brand-800" href="/account/help">Trung tâm hỗ trợ</a></li><li><a class="hover:text-brand-800" href="/contact">Liên hệ</a></li></ul></div>
     </div>
-    <div class="border-t border-line py-5"><div class="fb-container flex flex-wrap items-center justify-between gap-3 text-xs text-muted"><span>© @DateTime.Now.Year Sân bóng An Phú.</span><span>FootballBooking · Đặt sân trực tuyến</span></div></div>
+    <div class="border-t border-line py-5"><div class="fb-container flex flex-wrap items-center justify-between gap-3 text-xs text-muted"><span>© @VietnameseDisplay.BusinessDate(SystemClock.UtcNow).Year Sân bóng An Phú.</span><span>FootballBooking · Đặt sân trực tuyến</span></div></div>
 </footer>

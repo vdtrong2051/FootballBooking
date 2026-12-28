@@ -94,7 +94,20 @@ public sealed class CheckoutController(
         if (booking is null) return NotFound();
         Response.Headers.CacheControl = "no-store";
         var history = await attempts.ListForBookingAsync(booking.Id, ct);
-        return Json(new { state = PaymentProgress.Of(booking.Status, booking.ExpiresAtUtc, history, clock.UtcNow).Token });
+        var now = clock.UtcNow;
+        var current = history.FirstOrDefault();
+        return Json(new
+        {
+            state = PaymentProgress.Of(booking.Status, booking.ExpiresAtUtc, history, now).Token,
+            bookingStatus = booking.Status.ToString(),
+            bookingStatusLabel = BookingLabels.Status(booking.Status),
+            paymentStatus = booking.PaymentStatus.ToString(),
+            paymentStatusLabel = BookingLabels.PaymentStatus(booking.PaymentStatus),
+            attemptStatus = current?.Status.ToString(),
+            attemptStatusLabel = current is null ? "chưa có" : BookingLabels.PaymentAttemptStatus(current.Status),
+            expiresAtUtc = current?.ExpiresAtUtc,
+            serverTimeUtc = now
+        });
     }
 
     /// <summary>The customer's own statement; only staff can turn it into a payment.</summary>

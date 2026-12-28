@@ -21,6 +21,14 @@ public sealed class ZonesController(IFieldZoneService zones) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(FieldZoneEditorCommand model, CancellationToken cancellationToken)
     {
+        if (!ModelState.IsValid)
+        {
+            PrepareViewData();
+            ViewData["ErrorMessage"] = "Dữ liệu phân khu chưa hợp lệ. Vui lòng kiểm tra mã khu, tên khu và thứ tự hiển thị.";
+            ViewData["FailedZoneForm"] = model;
+            return View("Index", await zones.ListAsync(true, cancellationToken));
+        }
+
         var result = await zones.SaveAsync(model, cancellationToken);
         if (!result.Succeeded)
         {

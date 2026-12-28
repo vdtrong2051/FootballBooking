@@ -7,7 +7,7 @@
 <section class="fb4c-catalog fb-card p-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-xl font-semibold text-ink">Khuyến mãi</h1>
+    <h1 class="text-xl font-semibold text-ink">Khuyến mãi</h1>
             <p class="mt-1 text-sm text-muted">Mã khuyến mãi được kiểm tra lại khi khách hoặc nhân viên tạo lượt đặt sân.</p>
         </div>
         <a class="fb-button fb-button-primary justify-center" href="/admin/promotions/create">Thêm khuyến mãi</a>
@@ -47,7 +47,7 @@
                             <td data-label="Thao tác" class="fb4c-actions-cell py-2 text-right whitespace-nowrap">
                                 <div class="flex justify-end gap-2">
                                     <a class="fb-button fb-button-secondary px-3 py-1.5 text-xs" href="/admin/promotions/@promotion.Id/edit">Sửa</a>
-                                    <form method="post" action="/admin/promotions/@promotion.Id/toggle">
+                                    <form method="post" action="/admin/promotions/@promotion.Id/toggle" data-confirm-trigger="Thay đổi trạng thái khuyến mãi này?">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="isActive" value="@(!promotion.IsActive)" />
                                         <button class="fb-button @(promotion.IsActive ? "fb-button-danger" : "fb-button-secondary") px-3 py-1.5 text-xs" type="submit">@(promotion.IsActive ? "Tạm dừng" : "Mở lại")</button>
