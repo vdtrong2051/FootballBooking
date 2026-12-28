@@ -23,7 +23,8 @@
   };
   const { money, discount, minute } = globalThis.VietnameseDisplay;
   const isDate = (value) => /^\d{2}\/\d{2}\/\d{4}$/.test(value.trim());
-  let revision = 0;
+  let availabilityRevision = 0;
+  let quoteRevision = 0;
   let availabilityAbort = null;
   let quoteAbort = null;
   let timer = null;
@@ -80,7 +81,7 @@
     slotStatus.textContent = 'Chọn một khung giờ màu xanh. Khung giờ xám không còn khả dụng.';
     for (const item of items) {
       const label = document.createElement('label');
-      label.className = 'flex min-w-0 items-center gap-2 rounded-ui border px-3 py-2 text-xs font-medium ' +
+      label.className = 'fb4b-slot flex min-w-0 items-center gap-2 rounded-ui border px-3 py-2 text-xs font-medium ' +
         (item.isAvailable ? 'cursor-pointer border-green-200 bg-green-50 text-green-900' : 'cursor-not-allowed border-slate-200 bg-slate-50 text-muted');
       const input = document.createElement('input');
       input.type = 'radio';
@@ -96,17 +97,22 @@
     }
   }
 
-  async function updateAvailability({ preserveSelection = false } = {}) {
+  async function updateAvailability({ preserveSelection = false, quiet = false } = {}) {
     const previousStart = preserveSelection ? selectedStart() : -1;
-    const myRevision = ++revision;
+    const myRevision = ++availabilityRevision;
     availabilityAbort?.abort();
-    quoteAbort?.abort();
+    if (!quiet) {
+      ++quoteRevision;
+      quoteAbort?.abort();
+    }
     const startDate = date.value.trim();
-    slots.replaceChildren();
-    updateSummary();
-    clearQuote('Đang cập nhật khung giờ...');
+    if (!quiet) {
+      slots.replaceChildren();
+      updateSummary();
+      clearQuote('Đang cập nhật khung giờ...');
+    }
     if (!field.value || !isDate(startDate)) {
-      slotStatus.textContent = 'Nhập ngày theo định dạng dd/MM/yyyy để xem giờ trống.';
+      if (!quiet) slotStatus.textContent = 'Nhập ngày theo định dạng dd/MM/yyyy để xem giờ trống.';
       return;
     }
     const controller = new AbortController();
@@ -116,8 +122,45 @@
       const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (myRevision !== revision) return;
-      renderSlots(Array.isArray(data) ? data : data.slots);
+      if (myRevision !== availabilityRevision) return;
+      const items = Array.isArray(data) ? data : data.slots;
+      if (quiet) {
+        // Quiet refresh: update slot availability in place without wiping quote, focus, or active typing.
+        // A user may select another slot while this request is in flight.
+        const currentStart = selectedStart();
+        const focusedStart = document.activeElement?.name === 'StartMinute' ? document.activeElement.value : null;
+        if (preserveSelection && currentStart >= 0) {
+          const match = Array.isArray(items) && items.find(x => Number(x.startMinute) === currentStart);
+          if (match && match.isAvailable) {
+            for (const radio of slots.querySelectorAll('input[name="StartMinute"]')) {
+              const slotItem = items.find(x => Number(x.startMinute) === Number(radio.value));
+              if (!slotItem) continue;
+              radio.disabled = !slotItem.isAvailable;
+              const lbl = radio.closest('label');
+              if (lbl) {
+                lbl.className = 'fb4b-slot flex min-w-0 items-center gap-2 rounded-ui border px-3 py-2 text-xs font-medium ' +
+                  (slotItem.isAvailable ? 'cursor-pointer border-green-200 bg-green-50 text-green-900' : 'cursor-not-allowed border-slate-200 bg-slate-50 text-muted');
+              }
+            }
+            return;
+          }
+          if (!match || !match.isAvailable) {
+            ++quoteRevision;
+            quoteAbort?.abort();
+            renderSlots(items);
+            slotStatus.textContent = 'Giờ đã chọn vừa được đặt hoặc khóa. Vui lòng chọn giờ khác.';
+            clearQuote('Giờ đã chọn không còn khả dụng.');
+            updateSummary();
+            return;
+          }
+        }
+        renderSlots(items);
+        if (focusedStart) {
+          slots.querySelector(`input[name="StartMinute"][value="${focusedStart}"]:not(:disabled)`)?.focus({ preventScroll: true });
+        }
+        return;
+      }
+      renderSlots(items);
       if (preserveSelection && previousStart >= 0) {
         const keep = [...slots.querySelectorAll('input[name="StartMinute"]')]
           .find(input => Number(input.value) === previousStart && !input.disabled);
@@ -134,9 +177,11 @@
       }
       quoteStatus.textContent = 'Chọn một khung giờ để xem giá dự kiến.';
     } catch (error) {
-      if (error.name === 'AbortError' || myRevision !== revision) return;
-      slotStatus.textContent = 'Không tải được khung giờ. Kiểm tra kết nối rồi đổi lại ngày hoặc sân để thử lại.';
-      quoteStatus.textContent = 'Không có báo giá do chưa tải được lịch.';
+      if (error.name === 'AbortError' || myRevision !== availabilityRevision) return;
+      if (!quiet) {
+        slotStatus.textContent = 'Không tải được khung giờ. Kiểm tra kết nối rồi đổi lại ngày hoặc sân để thử lại.';
+        quoteStatus.textContent = 'Không có báo giá do chưa tải được lịch.';
+      }
     }
   }
 
@@ -171,7 +216,7 @@
 
   async function updateQuote() {
     quoteAbort?.abort();
-    const myRevision = ++revision;
+    const myRevision = ++quoteRevision;
     const start = selectedStart();
     updateSummary();
     if (start < 0 || !isDate(date.value)) {
@@ -197,7 +242,7 @@
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (myRevision !== revision) return;
+      if (myRevision !== quoteRevision) return;
       if (!response.ok) {
         clearQuote(data.message || 'Dữ liệu báo giá không hợp lệ.');
         return;
@@ -210,13 +255,13 @@
         ? 'Báo giá cập nhật. Giá cuối cùng sẽ được kiểm tra lại khi xác nhận.'
         : 'Không thể đặt với các lựa chọn hiện tại. Vui lòng kiểm tra thông báo bên dưới.';
     } catch (error) {
-      if (error.name === 'AbortError' || myRevision !== revision) return;
+      if (error.name === 'AbortError' || myRevision !== quoteRevision) return;
       clearQuote('Không tải được báo giá. Kiểm tra kết nối và thử lại.');
     }
   }
 
   function debounceQuote() {
-    ++revision;
+    ++quoteRevision;
     quoteAbort?.abort();
     clearQuote('Đang cập nhật báo giá...');
     clearTimeout(timer);
@@ -229,7 +274,8 @@
   field.addEventListener('change', updateAvailability);
   duration.addEventListener('change', updateAvailability);
   date.addEventListener('input', () => {
-    ++revision;
+    ++availabilityRevision;
+    ++quoteRevision;
     availabilityAbort?.abort();
     quoteAbort?.abort();
     clearQuote('Đang kiểm tra ngày và khung giờ...');
@@ -253,6 +299,9 @@
     }
     submissionChecking = true;
     enableSubmit(false);
+    const selection = () => JSON.stringify([field.value, date.value, selectedStart(), duration.value,
+      phone.value, promotion.value, servicesFromForm()]);
+    const checkedSelection = selection();
     quoteStatus.textContent = 'Đang kiểm tra lại tình trạng sân và giá trước khi đặt...';
     try {
       const response = await fetch('/booking/quote', {
@@ -267,6 +316,10 @@
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const quote = await response.json();
+      if (checkedSelection !== selection()) {
+        quoteStatus.textContent = 'Lựa chọn đã thay đổi. Vui lòng kiểm tra lại báo giá.';
+        return;
+      }
       if (!quote.isValid) {
         showErrors(quote.errors);
         quoteStatus.textContent = 'Lịch hoặc báo giá đã thay đổi. Vui lòng chọn lại giờ hợp lệ.';
@@ -285,15 +338,15 @@
     }
   });
   window.addEventListener('focus', () => {
-    if (!submissionChecking && !submissionVerified) updateAvailability({ preserveSelection: true });
+    if (!submissionChecking && !submissionVerified) updateAvailability({ preserveSelection: true, quiet: true });
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !submissionChecking && !submissionVerified)
-      updateAvailability({ preserveSelection: true });
+      updateAvailability({ preserveSelection: true, quiet: true });
   });
   window.setInterval(() => {
     if (!document.hidden && !submissionChecking && !submissionVerified)
-      updateAvailability({ preserveSelection: true });
+      updateAvailability({ preserveSelection: true, quiet: true });
   }, 15000);
   const steps = [...document.querySelectorAll('.fb4b-stepper a[href^="#booking-step-"]')];
   const headings = steps.map(link => document.querySelector(link.getAttribute('href')));

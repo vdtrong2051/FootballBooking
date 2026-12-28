@@ -30,16 +30,24 @@ public sealed class ScheduleController(IBookingService bookingService, IFieldSer
             new("Lịch sân")
         };
 
-        var today = VietnameseDisplay.BusinessDate(clock.UtcNow);
+        var businessNow = VietnameseDisplay.BusinessTime(clock.UtcNow);
+        var today = DateOnly.FromDateTime(businessNow.DateTime);
+        var currentMinute = businessNow.Hour * 60 + businessNow.Minute;
         var selectedDate = ParseIsoDate(date) ?? today;
-        var recentBookings = await bookingService.ListAdminBookingsAsync(null, fieldId, status, cancellationToken);
+
+        // Bounded operational window (yesterday through next 14 days) — avoids scanning entire DB.
+        var workBookings = await bookingService.ListScheduleWorkBookingsAsync(
+            today.AddDays(-1), today.AddDays(15), fieldId, status, cancellationToken);
+        var (workItems, totalActionable) = BuildWorkItems(workBookings, today, currentMinute);
+        ViewData["TotalActionableWorkItems"] = totalActionable;
+
         return View(new AdminScheduleViewModel
         {
             FieldId = fieldId,
             Status = status,
             InitialDateText = selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Fields = await fieldService.ListAdminFieldsAsync(cancellationToken),
-            WorkItems = BuildWorkItems(recentBookings, today)
+            WorkItems = workItems
         });
     }
 
@@ -53,6 +61,7 @@ public sealed class ScheduleController(IBookingService bookingService, IFieldSer
     {
         var startDate = ParseIsoDate(start) ?? VietnameseDisplay.BusinessDate(clock.UtcNow);
         var endDate = ParseIsoDate(end) ?? startDate.AddDays(7);
+        if (endDate <= startDate) endDate = startDate.AddDays(1);
         var events = await bookingService.ListScheduleEventsAsync(startDate, endDate, fieldId, status, cancellationToken);
 
         return Json(events.Select(scheduleEvent => new
@@ -87,52 +96,66 @@ public sealed class ScheduleController(IBookingService bookingService, IFieldSer
     private static string ToLocalIso(DateOnly date, int minute)
         => date.ToDateTime(TimeOnly.MinValue).AddMinutes(minute).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
 
-    private static IReadOnlyList<AdminScheduleWorkItemViewModel> BuildWorkItems(IReadOnlyList<BookingSummaryDto> bookings, DateOnly today)
+    public static (IReadOnlyList<AdminScheduleWorkItemViewModel> Items, int TotalActionable) BuildWorkItems(
+        IReadOnlyList<BookingSummaryDto> bookings,
+        DateOnly today,
+        int currentMinute)
     {
-        var items = new List<AdminScheduleWorkItemViewModel>();
+        var pendingDeposit = bookings
+            .Where(booking => booking.Status == BookingStatus.PendingPayment)
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .ToArray();
 
-        AddGroup(
-            items,
-            bookings.Where(booking => booking.Status == BookingStatus.PendingPayment)
-                .OrderBy(booking => booking.BookingDate)
-                .ThenBy(booking => booking.StartMinute)
-                .Take(3),
-            "Chờ cọc",
-            "Khách đã gửi yêu cầu giữ sân, cần ghi nhận cọc hoặc xác nhận giữ sân.",
-            "warning");
-
-        AddGroup(
-            items,
-            bookings.Where(booking =>
+        var unpaidActive = bookings
+            .Where(booking =>
                 (booking.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn or BookingStatus.InProgress)
                 && booking.PaymentStatus != PaymentStatus.Paid)
-                .OrderBy(booking => booking.BookingDate)
-                .ThenBy(booking => booking.StartMinute)
-                .Take(3),
-            "Chưa thanh toán đủ",
-            "Booking còn khoản phải thu, cần theo dõi trước khi hoàn thành.",
-            "info");
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .ToArray();
 
-        AddGroup(
-            items,
-            bookings.Where(booking => booking.BookingDate == today && booking.Status == BookingStatus.Confirmed)
-                .OrderBy(booking => booking.StartMinute)
-                .Take(3),
-            "Sắp bắt đầu",
-            "Chuẩn bị check-in khách và dịch vụ đi kèm.",
-            "active");
+        var upcomingTodayOrTomorrow = bookings
+            .Where(booking => booking.Status is BookingStatus.Confirmed or BookingStatus.CheckedIn)
+            .Where(booking => (booking.BookingDate == today && booking.StartMinute >= currentMinute)
+                || booking.BookingDate == today.AddDays(1))
+            .OrderBy(booking => booking.BookingDate)
+            .ThenBy(booking => booking.StartMinute)
+            .ToArray();
 
-        return items.Take(6).ToArray();
+        var totalDistinct = pendingDeposit
+            .Concat(unpaidActive)
+            .Concat(upcomingTodayOrTomorrow)
+            .Select(b => b.Id)
+            .Distinct()
+            .Count();
+
+        var items = new List<AdminScheduleWorkItemViewModel>();
+        var shownIds = new HashSet<Guid>();
+
+        // Balanced quota per group (2 each -> 6 max) with deduplication so staff see 6 distinct actionable bookings
+        // and earlier groups never starve "Sắp bắt đầu".
+        AddGroup(items, shownIds, pendingDeposit.Take(2), "Chờ cọc", "warning");
+        AddGroup(items, shownIds, unpaidActive.Where(b => !shownIds.Contains(b.Id)).Take(2), "Chưa thanh toán đủ", "info");
+        AddGroup(items, shownIds, upcomingTodayOrTomorrow.Where(b => !shownIds.Contains(b.Id)).Take(2), "Sắp bắt đầu", "active");
+
+        return (items.ToArray(), totalDistinct);
     }
 
-    private static void AddGroup(List<AdminScheduleWorkItemViewModel> items, IEnumerable<BookingSummaryDto> bookings, string title, string description, string tone)
+    private static void AddGroup(
+        List<AdminScheduleWorkItemViewModel> items,
+        HashSet<Guid> shownIds,
+        IEnumerable<BookingSummaryDto> bookings,
+        string title,
+        string tone)
     {
         foreach (var booking in bookings)
         {
+            if (!shownIds.Add(booking.Id)) continue;
             items.Add(new AdminScheduleWorkItemViewModel
             {
                 Title = $"{title} · {booking.BookingCode}",
-                Description = $"{booking.FieldName} · {booking.CustomerName} · {booking.BookingDate:dd/MM/yyyy} {booking.StartMinute / 60:00}:{booking.StartMinute % 60:00}",
+                Description = $"{booking.FieldName} · {booking.CustomerName} · {booking.BookingDate:dd/MM/yyyy} {VietnameseDisplay.Minute(booking.StartMinute)}",
                 Tone = tone,
                 Url = $"/admin/bookings/{booking.Id}"
             });

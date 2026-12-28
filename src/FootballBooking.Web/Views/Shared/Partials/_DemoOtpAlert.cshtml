@@ -1,0 +1,14 @@
+@{
+    var code = ViewData["DemoOtpCode"] as string;
+    var isDemo = ViewData["IsDemoAlertMode"] is true;
+}
+@if (isDemo)
+{
+    <div class="mb-4 rounded-ui border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950" role="note" data-demo-otp-notice>
+        <strong>Chế độ Demo:</strong> Hệ thống không gửi SMS thật. Mã OTP dùng thử sẽ hiển thị qua hộp thoại thông báo (<code>alert</code>) ngay trên phiên hiện tại và có hiệu lực 5 phút.
+    </div>
+    @if (!string.IsNullOrWhiteSpace(code) && code.Length == 6 && code.All(char.IsAsciiDigit))
+    {
+        <div data-demo-otp="@code" hidden></div>
+    }
+}

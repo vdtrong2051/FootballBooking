@@ -53,13 +53,14 @@
                     }
                 </select>
                 <span class="text-xs text-red-700" asp-validation-for="FieldId"></span>
+                <p id="booking-zone-empty" class="mt-1 text-sm text-amber-800" role="status" hidden>Phân khu này chưa có sân khả dụng.</p>
             </div>
             <div>
                 <label class="fb-label" asp-for="BookingDateText">Ngày chơi (dd/MM/yyyy) <span aria-hidden="true">*</span></label>
                 <input class="fb-input w-full" asp-for="BookingDateText" inputmode="numeric" autocomplete="off" placeholder="dd/MM/yyyy" />
                 <span class="text-xs text-red-700" asp-validation-for="BookingDateText"></span>
             </div>
-            <div class="sm:col-span-2">
+            <div>
                 <label class="fb-label" asp-for="DurationMinutes">Thời lượng <span aria-hidden="true">*</span></label>
                 <select class="fb-input w-full sm:max-w-xs" asp-for="DurationMinutes">
                     <option value="60">60 phút</option>
@@ -78,8 +79,10 @@
             zone.addEventListener('change', () => {
                 const eligible = Array.from(field.options).filter(option =>
                     !zone.value || option.dataset.zone === zone.value);
-                if (eligible.length === 0) return;
-                field.value = eligible[0].value;
+                Array.from(field.options).forEach(option => { option.hidden = !!zone.value && option.dataset.zone !== zone.value; });
+                field.selectedIndex = eligible.length ? Array.from(field.options).indexOf(eligible[0]) : -1;
+                const notice = document.getElementById('booking-zone-empty');
+                if (notice) notice.hidden = eligible.length > 0;
                 field.dispatchEvent(new Event('change', { bubbles: true }));
             });
         });
@@ -209,4 +212,8 @@
 
 <script src="~/js/display-format.js" asp-append-version="true" defer></script>
 <script src="~/js/booking-gd1.js" asp-append-version="true" defer></script>
-<partial name="_ValidationScriptsPartial" />
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

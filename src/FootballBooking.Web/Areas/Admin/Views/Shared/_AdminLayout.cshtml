@@ -13,6 +13,7 @@
         <div class="fb4c-admin-workspace min-w-0 flex-1">
             <partial name="Partials/_AdminTopbar" />
             <main id="admin-main" class="fb4c-admin-content px-4 py-5 lg:px-6">
+                <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
                 @if (ViewData["Breadcrumbs"] is IReadOnlyList<BreadcrumbItemViewModel> breadcrumbs)
                 {
                     <partial name="~/Views/Shared/Partials/_Breadcrumb.cshtml" model="breadcrumbs" />
@@ -21,6 +22,7 @@
             </main>
         </div>
     </div>
+    <partial name="~/Views/Shared/Partials/_ConfirmationModal.cshtml" model='new ConfirmationModalViewModel("confirmation-dialog", "Xác nhận thao tác", "Bạn có chắc chắn muốn tiếp tục?", "Xác nhận")' />
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

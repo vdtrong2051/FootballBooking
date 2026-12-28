@@ -37,18 +37,9 @@
 }
 
 <div class="space-y-5">
-    @if (TempData["SuccessMessage"] is string success)
-    {
-        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel("Thành công", success, "success")' />
-    }
-    @if (TempData["ErrorMessage"] is string error)
-    {
-        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel("Chưa lưu được", error, "danger")' />
-    }
-
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h2 class="text-2xl font-semibold text-ink">@Model.Name</h2>
+            <h1 class="text-2xl font-semibold text-ink">@Model.Name</h1>
             <p class="mt-1 text-sm text-muted">@Model.Code · @Model.FieldType · @StatusLabel(Model.Status)</p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -145,24 +136,42 @@
         <form class="fb-card p-4" method="post" action="/admin/fields/@Model.Id/blocks">
             @Html.AntiForgeryToken()
             <h3 class="font-semibold text-ink">Thêm lịch khóa sân</h3>
+            @if (ViewData["BlockFormErrors"] is string[] blockErrors && blockErrors.Length > 0)
+            {
+                <ul class="mt-3 rounded-ui border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
+                    @foreach (var err in blockErrors) { <li>@err</li> }
+                </ul>
+            }
+            <datalist id="fb-block-time-options">
+                @for (var step = 0; step <= 48; step++)
+                {
+                    <option value="@VietnameseDisplay.Minute(step * 30)"></option>
+                }
+            </datalist>
             <div class="mt-4 grid gap-3">
-                <div><label class="fb-label" for="BlockDateText">Ngày khóa</label><input class="fb-input" id="BlockDateText" name="BlockDateText" type="text" inputmode="numeric" placeholder="dd/MM/yyyy" value="@blockForm.BlockDateText" /></div>
+                <div><label class="fb-label" for="BlockDateText">Ngày khóa (dd/MM/yyyy)</label><input class="fb-input" id="BlockDateText" name="BlockDateText" type="text" inputmode="numeric" placeholder="dd/MM/yyyy" value="@blockForm.BlockDateText" required /></div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="fb-label" for="StartMinute">Từ phút</label><input class="fb-input" id="StartMinute" name="StartMinute" type="number" value="@blockForm.StartMinute" /></div>
-                    <div><label class="fb-label" for="EndMinute">Đến phút</label><input class="fb-input" id="EndMinute" name="EndMinute" type="number" value="@blockForm.EndMinute" /></div>
+                    <div>
+                        <label class="fb-label" for="StartTimeText">Từ giờ (HH:mm)</label>
+                        <input class="fb-input" id="StartTimeText" name="StartTimeText" type="text" inputmode="numeric" list="fb-block-time-options" placeholder="18:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" value="@(string.IsNullOrWhiteSpace(blockForm.StartTimeText) ? VietnameseDisplay.Minute(blockForm.StartMinute) : blockForm.StartTimeText)" required />
+                    </div>
+                    <div>
+                        <label class="fb-label" for="EndTimeText">Đến giờ (HH:mm)</label>
+                        <input class="fb-input" id="EndTimeText" name="EndTimeText" type="text" inputmode="numeric" list="fb-block-time-options" placeholder="20:00" pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" value="@(string.IsNullOrWhiteSpace(blockForm.EndTimeText) ? VietnameseDisplay.Minute(blockForm.EndMinute) : blockForm.EndTimeText)" required />
+                    </div>
                 </div>
                 <div>
                     <label class="fb-label" for="BlockType">Loại khóa sân</label>
                     <select class="fb-input" id="BlockType" name="BlockType">
-                        <option value="Maintenance">Bảo trì</option>
-                        <option value="InternalEvent">Sự kiện nội bộ</option>
-                        <option value="Weather">Thời tiết</option>
-                        <option value="TechnicalIssue">Sự cố kỹ thuật</option>
-                        <option value="BusinessClosure">Đóng cửa</option>
-                        <option value="Other">Khác</option>
+                        <option value="Maintenance" selected="@(blockForm.BlockType == FieldBlockType.Maintenance)">Bảo trì</option>
+                        <option value="InternalEvent" selected="@(blockForm.BlockType == FieldBlockType.InternalEvent)">Sự kiện nội bộ</option>
+                        <option value="Weather" selected="@(blockForm.BlockType == FieldBlockType.Weather)">Thời tiết</option>
+                        <option value="TechnicalIssue" selected="@(blockForm.BlockType == FieldBlockType.TechnicalIssue)">Sự cố kỹ thuật</option>
+                        <option value="BusinessClosure" selected="@(blockForm.BlockType == FieldBlockType.BusinessClosure)">Đóng cửa</option>
+                        <option value="Other" selected="@(blockForm.BlockType == FieldBlockType.Other)">Khác</option>
                     </select>
                 </div>
-                <div><label class="fb-label" for="Reason">Lý do</label><textarea class="fb-input" id="Reason" name="Reason" rows="3"></textarea></div>
+                <div><label class="fb-label" for="Reason">Lý do</label><textarea class="fb-input" id="Reason" name="Reason" rows="3" maxlength="300">@blockForm.Reason</textarea></div>
                 <button class="fb-button fb-button-primary" type="submit">Lưu lịch khóa sân</button>
             </div>
         </form>

@@ -23,16 +23,21 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     IBookingOperationsService? operations = null) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? bookingDateText, Guid? fieldId, BookingStatus? status, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? bookingDateText, Guid? fieldId, BookingStatus? status, int page = 1, CancellationToken cancellationToken = default)
     {
+        const int pageSize = 20;
         var bookingDate = ParseDate(bookingDateText);
+        var paged = await bookingService.ListAdminBookingsPagedAsync(bookingDate, fieldId, status, Math.Max(1, page), pageSize, cancellationToken);
         var model = new AdminBookingListViewModel
         {
             BookingDateText = bookingDateText,
             FieldId = fieldId,
             Status = status,
             Fields = await fieldService.ListAdminFieldsAsync(cancellationToken),
-            Bookings = await bookingService.ListAdminBookingsAsync(bookingDate, fieldId, status, cancellationToken)
+            Bookings = paged.Items,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount
         };
 
         PrepareBreadcrumb("Lịch đặt sân");
@@ -46,8 +51,8 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
         var model = new BookingCreateViewModel
         {
             BookingDateText = VietnameseDisplay.Date(DateOnly.TryParseExact(date, ["dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate) ? parsedDate : VietnameseDisplay.BusinessDate(clock.UtcNow).AddDays(1)),
-            StartMinute = startMinute is >= 360 and <= 1350 ? startMinute.Value : 1080,
-            DurationMinutes = 60,
+            StartMinute = startMinute is >= 0 and < 1440 ? startMinute.Value : 1080,
+            DurationMinutes = startMinute is >= 1410 and < 1440 ? 30 : 60,
             FieldId = fieldId.GetValueOrDefault()
         };
         await PopulateCreateModelAsync(model, cancellationToken);
@@ -63,8 +68,8 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
     {
         await PopulateCreateModelAsync(model, cancellationToken);
         var bookingDate = model.ParseBookingDate();
-        if (model.DurationMinutes is not (60 or 90 or 120))
-            ModelState.AddModelError(nameof(model.DurationMinutes), "Thời lượng phải là 60, 90 hoặc 120 phút.");
+        if (model.DurationMinutes is not (30 or 60 or 90 or 120))
+            ModelState.AddModelError(nameof(model.DurationMinutes), "Thời lượng phải là 30, 60, 90 hoặc 120 phút.");
         if (bookingDate is null)
         {
             ModelState.AddModelError(nameof(model.BookingDateText), "Ngày đặt sân cần nhập theo định dạng dd/MM/yyyy.");
@@ -341,7 +346,7 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
             return;
         }
 
-        if (model.DurationMinutes is not (60 or 90 or 120)) return;
+        if (model.DurationMinutes is not (30 or 60 or 90 or 120)) return;
         model.Slots = await bookingService.GetAvailabilityAsync(model.FieldId, bookingDate.Value,
             model.DurationMinutes, cancellationToken);
         if (model.StartMinute < 0) return;

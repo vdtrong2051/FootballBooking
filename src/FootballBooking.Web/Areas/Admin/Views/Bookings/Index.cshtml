@@ -6,7 +6,6 @@
 
 
 <div class="fb4c-list-page space-y-6">
-    <partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
     <div class="fb4c-page-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-semibold text-ink">Lịch đặt sân</h1>
@@ -44,6 +43,7 @@
             <button class="fb-button fb-button-secondary w-full" type="submit">Lọc danh sách</button>
         </div>
     </form>
+    <p class="text-sm text-muted">Tổng cộng <strong>@Model.TotalCount</strong> lượt đặt sân · Trang <strong>@Model.Page</strong> / <strong>@Model.TotalPages</strong>.</p>
 
     <section class="fb-card overflow-hidden">
         @if (Model.Bookings.Count == 0)
@@ -83,6 +83,22 @@
                     </tbody>
                 </table>
             </div>
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-sm" aria-label="Phân trang lịch đặt sân">
+                    <span class="text-muted">Trang @Model.Page / @Model.TotalPages (@Model.TotalCount lượt)</span>
+                    <div class="flex flex-wrap gap-2">
+                        @if (Model.Page > 1)
+                        {
+                            <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-bookingDateText="@Model.BookingDateText" asp-route-fieldId="@Model.FieldId" asp-route-status="@Model.Status" asp-route-page="@(Model.Page - 1)">Trang trước</a>
+                        }
+                        @if (Model.Page < Model.TotalPages)
+                        {
+                            <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-bookingDateText="@Model.BookingDateText" asp-route-fieldId="@Model.FieldId" asp-route-status="@Model.Status" asp-route-page="@(Model.Page + 1)">Trang sau</a>
+                        }
+                    </div>
+                </nav>
+            }
         }
     </section>
 </div>

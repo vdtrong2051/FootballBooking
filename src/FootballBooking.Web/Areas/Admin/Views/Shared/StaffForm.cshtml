@@ -79,7 +79,7 @@
                         <input type="checkbox" name="SelectedPermissions" value="@permission" checked="@isChecked" class="mt-0.5 rounded border-line text-brand-700 focus:ring-brand-700" />
                         <div>
                             <p class="text-sm font-semibold text-ink">@StaffPermissions.Label(permission)</p>
-                            <p class="text-xs text-muted">Mã quyền: <code>@permission</code></p>
+                            <p class="text-xs text-muted">Quyền truy cập phân hệ @StaffPermissions.Label(permission).ToLowerInvariant()</p>
                         </div>
                     </label>
                 }
@@ -97,3 +97,7 @@
         </div>
     </form>
 </section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

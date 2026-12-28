@@ -422,6 +422,8 @@ Không commit mật khẩu production. Ưu tiên cấu hình local bằng User S
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Port=3306;Database=football_booking;User=footballbooking;Password=your-local-password" --project src/FootballBooking.Web
 ```
 
+Trước khi chạy EF, đặt `FOOTBALLBOOKING_CONNECTION_STRING` hoặc `ConnectionStrings__DefaultConnection` trong shell bằng kết nối đã xác nhận. Factory thời điểm thiết kế yêu cầu một trong hai biến và sẽ dừng nếu thiếu. Cấu hình User Secrets dành cho ứng dụng chưa được factory này đọc. Không in chuỗi kết nối vào nhật ký.
+
 Migration commands:
 
 ```powershell
@@ -439,6 +441,8 @@ dotnet ef database update `
 ## 10. Cách chạy hằng ngày
 
 ### 10.1. Lần đầu sau clone
+
+Cấu hình biến kết nối EF trong shell như hướng dẫn ở mục migration trước khi chạy lệnh cập nhật.
 
 ```powershell
 git pull

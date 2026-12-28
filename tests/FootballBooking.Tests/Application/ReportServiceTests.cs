@@ -8,7 +8,7 @@ namespace FootballBooking.Tests.Application;
 public sealed class ReportServiceTests
 {
     [Fact]
-    public async Task GetOwnerDashboardAsync_WhenBookingsHaveMixedStatuses_ExcludesCancelledAndNoShowFromRevenue()
+    public async Task GetOwnerDashboardAsync_WhenBookingsHaveMixedStatuses_IncludesNetReceiptsAndKeepsOperationalCount()
     {
         var store = new InMemoryReportStore();
         store.Bookings.Add(CreateBooking("FB-1", BookingStatus.Completed, 500000, 400000, 0));
@@ -18,7 +18,8 @@ public sealed class ReportServiceTests
 
         var dashboard = await service.GetOwnerDashboardAsync(CancellationToken.None);
 
-        Assert.Contains(dashboard.Metrics, metric => metric.Label == "Doanh thu tháng" && metric.Value == "400.000 ₫");
+        Assert.Contains(dashboard.Metrics, metric => metric.Label == "Doanh thu tháng" && metric.Value == "950.000 ₫");
+        Assert.Contains(dashboard.Metrics, metric => metric.Label == "Doanh thu hôm nay" && metric.Note == "1 lượt đã ghi nhận");
         Assert.Contains(dashboard.Metrics, metric => metric.Label == "Hủy và không đến" && metric.Value is "66,7%" or "66.7%");
     }
 

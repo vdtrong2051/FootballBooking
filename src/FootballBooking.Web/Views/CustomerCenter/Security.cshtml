@@ -8,7 +8,6 @@
     <p class="fb-account-kicker">Bảo mật</p>
     <h2 class="fb-account-section-title mt-1">Thay đổi mật khẩu</h2>
     <p class="mt-2 text-sm text-muted">Bạn cần xác minh mật khẩu hiện tại. Mật khẩu mới nên khác mật khẩu cũ.</p>
-    @if (TempData["SuccessMessage"] is string message) { <p class="mt-4 rounded-lg bg-brand-50 p-3 text-sm text-brand-800" role="status">@message</p> }
     <form action="/account/security" method="post" class="mt-6 max-w-xl space-y-4">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="text-sm text-red-700"></div>
@@ -23,3 +22,7 @@
     <p class="mt-2 text-sm text-muted">Đổi số điện thoại bằng mật khẩu hiện tại và mã OTP gửi tới số mới. Số mới phải chưa thuộc tài khoản khác.</p>
     <a href="/account/change-phone" class="fb-button fb-button-secondary mt-4">Đổi số điện thoại</a>
 </section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

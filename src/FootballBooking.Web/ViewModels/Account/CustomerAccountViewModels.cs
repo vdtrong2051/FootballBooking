@@ -61,6 +61,9 @@ public sealed class PhoneVerificationViewModel
     public string Code { get; set; } = string.Empty;
     public string MaskedPhone { get; set; } = string.Empty;
     public string? ReturnUrl { get; set; }
+    public int CooldownSecondsRemaining { get; set; }
+    public bool DeliveryFailed { get; set; }
+    public bool IsDemoAlertMode { get; set; }
 }
 
 public sealed class CustomerBookingsViewModel
@@ -69,4 +72,8 @@ public sealed class CustomerBookingsViewModel
     public string? CustomerPhone { get; set; }
     public string? CustomerEmail { get; set; }
     public IReadOnlyList<BookingSummaryDto> Bookings { get; set; } = [];
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int TotalCount { get; set; }
+    public int TotalPages => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
 }
