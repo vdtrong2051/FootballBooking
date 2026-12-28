@@ -381,7 +381,12 @@ SELECT 'new future bookings remain in the future', NOT EXISTS (
 
 -- Pricing follows BookingService priority and specificity. Reject boundary crossings
 -- and ambiguous top-ranked prices instead of guessing a quote.
-CREATE TEMPORARY TABLE s04_rank AS
+CREATE TEMPORARY TABLE s04_rank (
+    Code varchar(32) NOT NULL,
+    PricePerHour bigint NOT NULL,
+    RankNo bigint NOT NULL
+);
+INSERT INTO s04_rank (Code, PricePerHour, RankNo)
 SELECT p.Code, r.PricePerHour,
  DENSE_RANK() OVER (PARTITION BY p.Code ORDER BY r.Priority DESC,
    CASE r.RuleType WHEN 4 THEN 50 WHEN 5 THEN 40 WHEN 3 THEN 30 WHEN 2 THEN 20 WHEN 1 THEN 10 ELSE 0 END DESC) AS RankNo
@@ -392,7 +397,12 @@ WHERE r.IsActive = 1 AND p.BookingDate >= r.EffectiveFrom
   AND (r.RuleType = 5 OR (r.RuleType IN (3,4) AND r.SpecificDate = p.BookingDate)
     OR (r.RuleType = 1 AND DAYOFWEEK(p.BookingDate) BETWEEN 2 AND 6)
     OR (r.RuleType = 2 AND DAYOFWEEK(p.BookingDate) IN (1,7)));
-CREATE TEMPORARY TABLE s04_price AS
+CREATE TEMPORARY TABLE s04_price (
+    Code varchar(32) NOT NULL,
+    HourPrice bigint NOT NULL,
+    PriceCount bigint NOT NULL
+);
+INSERT INTO s04_price (Code, HourPrice, PriceCount)
 SELECT Code, MIN(PricePerHour) AS HourPrice, COUNT(DISTINCT PricePerHour) AS PriceCount
 FROM s04_rank WHERE RankNo = 1 GROUP BY Code;
 INSERT INTO s04_guard SELECT 'unambiguous prices', COUNT(*) = 300 AND MIN(PriceCount) = 1 FROM s04_price;
@@ -407,7 +417,25 @@ SELECT 'no pricing boundaries inside a slot', NOT EXISTS (
   AND ((r.StartMinute > p.StartMinute AND r.StartMinute < p.EndMinute)
     OR (r.EndMinute > p.StartMinute AND r.EndMinute < p.EndMinute)));
 
-CREATE TEMPORARY TABLE s04_work AS
+CREATE TEMPORARY TABLE s04_work (
+    Code varchar(32) PRIMARY KEY, BookingDate date NOT NULL, FieldCode varchar(30) NOT NULL,
+    StartMinute int NOT NULL, EndMinute int NOT NULL, CustomerKey varchar(30), GuestName varchar(120) NOT NULL,
+    GuestPhone varchar(30) NOT NULL, ServiceCode varchar(30), PromoCode varchar(50), Scenario varchar(24) NOT NULL,
+    BookingId char(36) NOT NULL, Payment1Id char(36) NOT NULL, Payment2Id char(36) NOT NULL,
+    RefundId char(36) NOT NULL, LineId char(36) NOT NULL, UsageId char(36) NOT NULL,
+    Attempt1Id char(36) NOT NULL, Attempt2Id char(36) NOT NULL, SessionId char(36) NOT NULL,
+    ChargeId char(36) NOT NULL, RescheduleId char(36) NOT NULL, OccurrenceId char(36) NOT NULL,
+    FieldId char(36) NOT NULL, UserId char(36), CustomerName varchar(120) NOT NULL,
+    Phone varchar(30) NOT NULL, Email varchar(256),
+    ServiceId char(36), ServiceName varchar(120), UnitName varchar(50), ServiceAmount bigint NOT NULL,
+    HourPrice bigint NOT NULL, CourtAmount bigint NOT NULL, ExtensionAmount bigint NOT NULL,
+    DiscountAmount bigint NOT NULL, FeeAmount bigint NOT NULL,
+    PaidAmount bigint NOT NULL, RefundAmount bigint NOT NULL, TotalAmount bigint NOT NULL,
+    AppliedPromoId char(36), AppliedPromoCode varchar(50),
+    CreatedUtc datetime NOT NULL, StartUtc datetime NOT NULL, EndUtc datetime NOT NULL,
+    ExistingId char(36)
+);
+INSERT INTO s04_work
 SELECT p.*, f.Id AS FieldId, u.Id AS UserId, COALESCE(u.FullName, p.GuestName) AS CustomerName,
  COALESCE(u.PhoneNumber, p.GuestPhone) AS Phone, u.Email AS Email,
  s.Id AS ServiceId, s.Name AS ServiceName, s.UnitName, COALESCE(s.UnitPrice,0) AS ServiceAmount,
@@ -473,7 +501,12 @@ SELECT 'existing reservations do not overlap', NOT EXISTS (
  SELECT 1 FROM s04_work w JOIN Bookings b ON b.FieldId = w.FieldId AND b.BookingDate = w.BookingDate
   AND b.StartMinute < w.EndMinute AND b.EndMinute > w.StartMinute
  WHERE b.Id <> w.BookingId AND b.Status IN (1,2,3,4,5));
-CREATE TEMPORARY TABLE s04_check AS SELECT Code, FieldCode, BookingDate, StartMinute, EndMinute FROM s04_plan;
+CREATE TEMPORARY TABLE s04_check (
+    Code varchar(32) NOT NULL, FieldCode varchar(30) NOT NULL, BookingDate date NOT NULL,
+    StartMinute int NOT NULL, EndMinute int NOT NULL
+);
+INSERT INTO s04_check (Code, FieldCode, BookingDate, StartMinute, EndMinute)
+SELECT Code, FieldCode, BookingDate, StartMinute, EndMinute FROM s04_plan;
 INSERT INTO s04_guard
 SELECT 'plan has no overlapping reservations', NOT EXISTS (
  SELECT 1 FROM s04_plan p JOIN s04_check q ON p.Code < q.Code AND p.FieldCode = q.FieldCode
