@@ -67,6 +67,24 @@ public sealed class S04DemoOtpTests
         Assert.False(sender.IsDemoAlertMode);
     }
 
+    [Fact]
+    public void DemoModeAllowsPrimaryDemoDatabaseOnlyWithExplicitConfirmation()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Sms:Provider"] = "DemoAlert",
+            ["Sms:AllowDemoOtp"] = "true",
+            ["Sms:IsRealProduction"] = "false",
+            ["Sms:ConfirmDemoTarget"] = "true",
+            ["Sms:DemoAccessKey"] = new string('x', 32),
+            ["Sms:DemoDatabaseName"] = "football_booking",
+            ["ConnectionStrings:DefaultConnection"] = "Server=localhost;Database=football_booking"
+        }).Build();
+        var sender = new PhoneSmsSender(new HttpClient(), config, new TestEnvironment(), NullLogger<PhoneSmsSender>.Instance);
+        Assert.True(sender.IsDemoAlertMode);
+        Assert.Equal("DemoAlert", sender.ActiveMode);
+    }
+
     private sealed class TestEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Production;

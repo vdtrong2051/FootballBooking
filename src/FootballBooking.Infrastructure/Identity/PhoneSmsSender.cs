@@ -30,9 +30,12 @@ public sealed class PhoneSmsSender(
         get
         {
             var expected = config["Sms:DemoDatabaseName"];
-            if (string.IsNullOrWhiteSpace(expected)
-                || !expected.StartsWith("football_booking_", StringComparison.OrdinalIgnoreCase)
-                || !expected.Contains("_demo", StringComparison.OrdinalIgnoreCase)) return false;
+            if (string.IsNullOrWhiteSpace(expected)) return false;
+            var isIsolatedDemoName = expected.StartsWith("football_booking_", StringComparison.OrdinalIgnoreCase)
+                && expected.Contains("_demo", StringComparison.OrdinalIgnoreCase);
+            var isConfirmedPrimaryDemo = string.Equals(expected, "football_booking", StringComparison.OrdinalIgnoreCase)
+                && bool.TryParse(config["Sms:ConfirmDemoTarget"], out var confirmed) && confirmed;
+            if (!isIsolatedDemoName && !isConfirmedPrimaryDemo) return false;
             try
             {
                 var actual = !string.IsNullOrWhiteSpace(config["DB_HOST"])

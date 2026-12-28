@@ -43,12 +43,16 @@ public sealed class S04DemoProvisioner(ApplicationDbContext db, UserManager<Appl
         var connection = new MySqlConnectionStringBuilder(db.Database.GetDbConnection().ConnectionString);
         var expected = configuration["S04Demo:ExpectedDatabase"];
         var local = connection.Server is "localhost" or "127.0.0.1";
+        var isIsolatedDemoName = expected is not null
+            && expected.StartsWith("football_booking_", StringComparison.OrdinalIgnoreCase)
+            && expected.Contains("demo", StringComparison.OrdinalIgnoreCase);
+        var isConfirmedPrimaryDemo = string.Equals(expected, "football_booking", StringComparison.OrdinalIgnoreCase)
+            && configuration.GetValue<bool>("S04Demo:ConfirmDemoTarget");
         if (!configuration.GetValue<bool>("S04Demo:AllowIsolatedTarget")
             || string.IsNullOrWhiteSpace(expected) || connection.Database != expected
-            || !expected.StartsWith("football_booking_", StringComparison.OrdinalIgnoreCase)
-            || !expected.Contains("demo", StringComparison.OrdinalIgnoreCase)
+            || (!isIsolatedDemoName && !isConfirmedPrimaryDemo)
             || (!local && !configuration.GetValue<bool>("S04Demo:AllowRemote")))
-            throw new InvalidOperationException("Đích S04 phải là cơ sở dữ liệu demo riêng đã xác nhận.");
+            throw new InvalidOperationException("Đích S04 phải là cơ sở dữ liệu trình diễn đã xác nhận.");
 
         var passwords = Accounts.Select(a => configuration[$"S04Demo:Passwords:{a.Key}"])
             .Where(p => !string.IsNullOrEmpty(p)).ToArray();

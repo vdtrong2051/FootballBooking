@@ -1,9 +1,15 @@
--- FootballBooking: schema and authorized synthetic baseline.
--- Select an empty database explicitly when importing. No foreign-key checks are disabled.
+-- FootballBooking: schema, authorized synthetic baseline, and S04-DEMO-v1 snapshot.
+-- Complete fresh installation for an EMPTY `football_booking` or `football_booking_*demo*` database.
+-- No foreign-key checks are disabled. No passwords, hashes, or real personal data are embedded.
+-- After import: start the app with SEED_OWNER_ON_STARTUP=true to create Owner, and run
+-- --s04-provision-demo to activate the 7 S04 Customer/Staff accounts via ASP.NET Identity.
+-- Note: S04 future bookings cover 2026-12-29 to 2027-01-05; pending holds expire 10 minutes after import.
 SET NAMES utf8mb4;
--- Fresh demo installation only. Select an empty database before importing.
+-- Fresh demo installation guard: abort if target is non-empty or not an expected database name.
 CREATE TEMPORARY TABLE s04_shared_guard (Ok int NOT NULL CHECK (Ok = 1));
-INSERT INTO s04_shared_guard SELECT COALESCE(DATABASE() REGEXP '^football_booking_[a-z0-9_]*demo[a-z0-9_]*$' AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()) = 0 AND UTC_TIMESTAMP() >= '2026-12-28 05:00:00' AND UTC_TIMESTAMP() < '2026-12-29 11:00:00', 0);
+INSERT INTO s04_shared_guard SELECT COALESCE(
+  (DATABASE() = 'football_booking' OR DATABASE() REGEXP '^football_booking_[a-z0-9_]*demo[a-z0-9_]*$')
+  AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()) = 0, 0);
 DROP TEMPORARY TABLE s04_shared_guard;
 
 -- EF Core migration history, verified against a clean MySQL 8 migration.

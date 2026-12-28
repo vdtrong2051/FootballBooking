@@ -1,15 +1,17 @@
--- S04-DEMO-v1, MySQL 8. Run only on an isolated demo database in a maintenance window.
--- Provision identities with --s04-provision-demo first. Use mysql batch mode without --force.
--- Required session variables are documented in PRODUCTION_UPDATE_GUIDE.md.
+-- S04-DEMO-v1, MySQL 8. Additive idempotent seed for an existing presentation database
+-- (`football_booking` with @s04_confirm_demo_target=1, or `football_booking_*demo*`).
+-- Preserves existing Owner, users, catalog (fields/zones/pricing/promos/services), and legacy bookings.
+-- Provision the 7 S04 identities with --s04-provision-demo first. Use mysql batch mode without --force.
 -- A failed statement must close the connection so the open transaction rolls back.
 SET NAMES utf8mb4;
 DROP TEMPORARY TABLE IF EXISTS s04_guard, s04_plan, s04_rank, s04_price, s04_work, s04_check;
 CREATE TEMPORARY TABLE s04_guard (Stage varchar(100) NOT NULL, Ok int NOT NULL CHECK (Ok = 1));
-SELECT 'S04: isolated target and maintenance window' AS Checkpoint;
-INSERT INTO s04_guard VALUES ('isolated target',
+SELECT 'S04: target confirmation and maintenance window' AS Checkpoint;
+INSERT INTO s04_guard VALUES ('confirmed target',
     COALESCE(@s04_demo_isolated = 1 AND @s04_maintenance_window = 1
       AND @s04_expected_database = DATABASE()
-      AND DATABASE() LIKE 'football\_booking\_%demo%' ESCAPE '\\'
+      AND (DATABASE() LIKE 'football\_booking\_%demo%' ESCAPE '\\'
+           OR (DATABASE() = 'football_booking' AND @s04_confirm_demo_target = 1))
       AND @s04_late_cancellation_fee_percent BETWEEN 0 AND 100, 0));
 INSERT INTO s04_guard VALUES ('exclusive seed lock', GET_LOCK(CONCAT('fb-s04:', DATABASE()), 0));
 START TRANSACTION;

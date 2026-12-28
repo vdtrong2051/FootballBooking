@@ -1,10 +1,14 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^football_booking_s04_demo_[a-z0-9_]+$')]
-    [string]$DatabaseName
+    [ValidatePattern('^football_booking(_s04_demo_[a-z0-9_]+)?$')]
+    [string]$DatabaseName,
+    [switch]$ConfirmDemoTarget
 )
 
 $ErrorActionPreference = 'Stop'
+if ($DatabaseName -eq 'football_booking' -and !$ConfirmDemoTarget) {
+    throw 'Cần truyền -ConfirmDemoTarget khi cấp tài khoản S04 vào database gốc football_booking.'
+}
 $source = [Environment]::GetEnvironmentVariable('FOOTBALLBOOKING_TEST_CONNECTION', 'Process')
 if (!$source) { $source = [Environment]::GetEnvironmentVariable('FOOTBALLBOOKING_TEST_CONNECTION', 'User') }
 if (!$source) { throw 'Thiếu kết nối MySQL kiểm thử cục bộ.' }
@@ -26,11 +30,12 @@ if (!(Test-Path -LiteralPath $vault)) {
     }
     $encrypted | ConvertTo-Json | Set-Content -LiteralPath $vault -Encoding utf8
 }
-$saved = Get-Content -LiteralPath $vault -Raw | ConvertFrom-Json -AsHashtable
+$saved = Get-Content -LiteralPath $vault -Raw | ConvertFrom-Json
 try {
     foreach ($key in $keys) {
-        if (!$saved[$key]) { throw 'Tệp bảo vệ thiếu mật khẩu thử nghiệm.' }
-        $secure = ConvertTo-SecureString $saved[$key]
+        $prop = $saved.PSObject.Properties[$key]
+        if (!$prop -or !$prop.Value) { throw 'Tệp bảo vệ thiếu mật khẩu thử nghiệm.' }
+        $secure = ConvertTo-SecureString $prop.Value
         $envName = "S04Demo__Passwords__$key"
         [Environment]::SetEnvironmentVariable($envName, [Net.NetworkCredential]::new('', $secure).Password, 'Process')
     }
@@ -38,6 +43,7 @@ try {
     $env:ConnectionStrings__DefaultConnection = $connection.ConnectionString
     $env:S04Demo__ExpectedDatabase = $DatabaseName
     $env:S04Demo__AllowIsolatedTarget = 'true'
+    $env:S04Demo__ConfirmDemoTarget = if ($ConfirmDemoTarget) { 'true' } else { 'false' }
     $env:S04Demo__AllowRemote = 'false'
     $env:SEED_OWNER_ON_STARTUP = 'false'
     $env:SEED_FIELDS_ON_STARTUP = 'false'
