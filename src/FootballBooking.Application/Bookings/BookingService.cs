@@ -588,6 +588,12 @@ public sealed class BookingService(
                 booking.PaidAmount, booking.RefundedAmount, _policy) == 0)
         {
             booking.Confirm(now);
+            // The customer's QR has done its job; leaving it open would invite a second transfer.
+            foreach (var attempt in await store.ListOpenPaymentAttemptsAsync(booking.Id, cancellationToken))
+            {
+                if (attempt.IsLive(now)) attempt.SettleFromLedger(command.RecordedByUserId, now);
+                else attempt.Expire(now);
+            }
         }
 
         await store.SaveChangesAsync(cancellationToken);

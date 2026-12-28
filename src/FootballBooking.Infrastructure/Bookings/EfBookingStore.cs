@@ -1,6 +1,7 @@
 using FootballBooking.Application.Bookings;
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
+using FootballBooking.Domain.Payments;
 using FootballBooking.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -256,6 +257,12 @@ public sealed class EfBookingStore(ApplicationDbContext dbContext) : IBookingSto
 
     public async Task AddBookingAsync(Booking booking, CancellationToken cancellationToken)
         => await dbContext.Bookings.AddAsync(booking, cancellationToken);
+
+    public async Task<IReadOnlyList<PaymentAttempt>> ListOpenPaymentAttemptsAsync(Guid bookingId, CancellationToken cancellationToken)
+        => await dbContext.PaymentAttempts
+            .Where(attempt => attempt.BookingId == bookingId
+                && (attempt.Status == PaymentAttemptStatus.Pending || attempt.Status == PaymentAttemptStatus.TransferReported))
+            .OrderByDescending(attempt => attempt.CreatedAtUtc).ToListAsync(cancellationToken);
 
     public async Task AddPaymentAsync(PaymentRecord payment, CancellationToken cancellationToken)
         => await dbContext.Payments.AddAsync(payment, cancellationToken);

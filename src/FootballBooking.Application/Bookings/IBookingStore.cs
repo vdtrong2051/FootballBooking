@@ -1,5 +1,6 @@
 using FootballBooking.Domain.Bookings;
 using FootballBooking.Domain.Fields;
+using FootballBooking.Domain.Payments;
 
 namespace FootballBooking.Application.Bookings;
 
@@ -49,6 +50,8 @@ public interface IBookingStore
     Task AddServiceAsync(ServiceItem service, CancellationToken cancellationToken);
     Task AddPromotionAsync(PromoCode promotion, CancellationToken cancellationToken);
     Task AddBookingAsync(Booking booking, CancellationToken cancellationToken);
+    /// <summary>Payment instructions still waiting for money, newest first.</summary>
+    Task<IReadOnlyList<PaymentAttempt>> ListOpenPaymentAttemptsAsync(Guid bookingId, CancellationToken cancellationToken);
     Task AddPaymentAsync(PaymentRecord payment, CancellationToken cancellationToken);
     Task AddPromotionUsageAsync(PromoCodeUsage usage, CancellationToken cancellationToken);
     Task<bool> BookingCodeExistsAsync(string bookingCode, CancellationToken cancellationToken);

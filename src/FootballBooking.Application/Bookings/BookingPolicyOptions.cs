@@ -11,6 +11,9 @@ public sealed class BookingPolicyOptions
     public int DepositPercent { get; set; } = 30;
     public long MinimumDepositAmount { get; set; } = 50_000;
 
+    // After a customer reports a transfer, staff have this long to confirm before it becomes a refund.
+    public int TransferConfirmationMinutes { get; set; } = 30;
+
     // GĐ5-B operational policy (Vietnam business timezone, server timestamps).
     public int CheckInEarlyMinutes { get; set; } = 30;
     public int CheckInLateMinutes { get; set; } = 15;

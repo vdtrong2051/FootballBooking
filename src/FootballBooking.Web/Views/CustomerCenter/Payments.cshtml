@@ -19,7 +19,7 @@
         <tbody class="divide-y divide-line">
             @foreach (var payment in Model.ReceivedPayments)
             {
-                <tr><td data-label="Mã đặt sân"><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td data-label="Hình thức">@BookingLabels.PaymentMethod(payment.Method)</td><td data-label="Số tiền" class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td data-label="Trạng thái">@BookingLabels.PaymentRecordStatus(payment.Status)</td><td data-label="Thời gian" class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
+                <tr><td data-label="Mã đặt sân"><a class="font-semibold text-brand-800 underline" href="/booking/success/@payment.BookingCode">@payment.BookingCode</a></td><td data-label="Hình thức">@BookingLabels.PaymentMethod(payment.Method)</td><td data-label="Số tiền" class="whitespace-nowrap font-semibold">@VietnameseDisplay.Money(payment.Amount)</td><td data-label="Trạng thái">@(payment.PaymentType == PaymentRecordType.Refund ? "Đã hoàn lại" : BookingLabels.PaymentRecordStatus(payment.Status))</td><td data-label="Thời gian" class="whitespace-nowrap">@VietnameseDisplay.Timestamp(payment.CreatedAtUtc)</td></tr>
             }
         </tbody></table></div>
         @if (Model.LedgerTotalPages > 1)

@@ -1,5 +1,6 @@
 @model AdminBookingDetailViewModel
 @using FootballBooking.Domain.Bookings
+@using FootballBooking.Application.Payments
 @{
     ViewData["Title"] = Model.Booking.BookingCode;
     var booking = Model.Booking;
@@ -40,6 +41,15 @@
         </div>
         <a class="fb-button fb-button-secondary justify-center" href="/admin/bookings">Quay lại danh sách</a>
     </div>
+
+    @if (Model.Progress is { Stage: PaymentStage.AwaitingConfirmation, Attempt: { } reported })
+    {
+        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel($"Khách báo đã chuyển khoản {VietnameseDisplay.Money(reported.Amount)}", $"Tìm nội dung {reported.TransferContent} trong tài khoản ngân hàng rồi ghi nhận tiền cọc trước {VietnameseDisplay.BusinessTime(reported.ExpiresAtUtc):HH:mm}. Quá giờ này sân được nhả và khoản tiền chuyển sang chờ hoàn.", "warning")' />
+    }
+    else if (Model.Progress.Stage == PaymentStage.RefundPending)
+    {
+        <partial name="~/Views/Shared/Partials/_Alert.cshtml" model='new AlertViewModel("Khoản cọc của khách đang chờ hoàn tiền", "Kiểm tra tài khoản ngân hàng và xử lý ở trang Thanh toán.", "danger")' />
+    }
 
     <section class="fb-card mb-5 p-4">
         <h2 class="font-semibold text-ink">Nhật ký nhận sân và sử dụng thực tế</h2>

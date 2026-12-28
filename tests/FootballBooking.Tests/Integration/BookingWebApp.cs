@@ -116,6 +116,13 @@ internal sealed class BookingWebApp : WebApplicationFactory<Program>
             .SingleAsync(x => x.BookingId == bookingId && x.Status == PaymentAttemptStatus.Pending);
     }
 
+    public async Task<IReadOnlyList<PaymentRecord>> ListPaymentsAsync(Guid bookingId)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Payments.AsNoTracking()
+            .Where(x => x.BookingId == bookingId).ToListAsync();
+    }
+
     /// <summary>Prices depend on the weekday, so tests never hard-code the deposit.</summary>
     public static long DepositOf(Booking booking)
         => BookingDepositPolicy.RequiredAmount(booking.TotalAmount, new BookingPolicyOptions());
@@ -144,6 +151,8 @@ internal sealed class BookingWebApp : WebApplicationFactory<Program>
     {
         public TimeSpan Offset { get; private set; }
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow + Offset;
+
+        public void Advance(int minutes) => Offset += TimeSpan.FromMinutes(minutes);
 
         public void MoveTo(DateOnly vietnamDay, int minute)
             => Offset = new DateTimeOffset(vietnamDay.ToDateTime(TimeOnly.MinValue).AddMinutes(minute), TimeSpan.FromHours(7)) - DateTimeOffset.UtcNow;

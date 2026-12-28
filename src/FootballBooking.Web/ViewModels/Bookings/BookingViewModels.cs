@@ -130,6 +130,7 @@ public sealed class AdminBookingListViewModel
 public sealed class AdminBookingDetailViewModel
 {
     public required BookingDetailDto Booking { get; init; }
+    public required FootballBooking.Application.Payments.PaymentProgress Progress { get; init; }
     public long DepositRequiredAmount { get; init; }
     public PaymentFormViewModel PaymentForm { get; init; } = new();
     public CancellationFormViewModel CancellationForm { get; init; } = new();

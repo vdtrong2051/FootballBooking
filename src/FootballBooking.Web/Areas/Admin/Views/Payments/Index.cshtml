@@ -1,16 +1,97 @@
 @model PaymentListViewModel
+@using FootballBooking.Application.Payments
+@using FootballBooking.Domain.Payments
 @{
     ViewData["Title"] = "Thanh toán";
 }
-
-
 @{
-    var gd2Attempts = ViewData["GD2Attempts"] as IReadOnlyList<FootballBooking.Application.Payments.PaymentAttemptDto>;
+    var attempts = ViewData["GD2Attempts"] as IReadOnlyList<PaymentAttemptDto> ?? [];
     var attemptsPage = ViewData["GD2AttemptsPage"] is int ap ? ap : 1;
-    var attemptsTotal = ViewData["GD2AttemptsTotalCount"] is int at ? at : (gd2Attempts?.Count ?? 0);
+    var attemptsTotal = ViewData["GD2AttemptsTotalCount"] is int at ? at : attempts.Count;
     var attemptsPageSize = ViewData["GD2AttemptsPageSize"] is int aps ? aps : 20;
     var attemptsTotalPages = attemptsPageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(attemptsTotal / (double)attemptsPageSize));
 }
+<partial name="~/Views/Shared/Partials/_FlashMessage.cshtml" />
+<section class="fb4c-reconciliation-panel fb-card mb-6 p-4">
+    <h2 class="text-lg font-semibold text-ink">Xác nhận tiền cọc &amp; hoàn tiền</h2>
+    <p class="mt-2 text-sm text-muted">Chỉ xác nhận sau khi thấy tiền trong tài khoản ngân hàng hoặc POS. Khoản cần xử lý nằm trên cùng. Khách báo đã chuyển khoản mà quá hạn chưa xác nhận sẽ tự chuyển sang <strong>Chờ hoàn tiền</strong>.</p>
+    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@attemptsTotal</strong> lần thử · Trang <strong>@attemptsPage</strong> / <strong>@attemptsTotalPages</strong>.</p>
+    <div class="mt-4 overflow-x-auto">
+        <table class="fb-table fb4c-responsive-table min-w-full text-left text-sm">
+            <thead><tr class="border-b border-line"><th class="py-2 pr-3">Mã đặt sân</th><th class="py-2 pr-3">Phương thức</th><th class="py-2 pr-3">Số tiền</th><th class="py-2 pr-3">Trạng thái</th><th class="py-2">Xử lý</th></tr></thead>
+            <tbody class="divide-y divide-line">
+                @if (attempts.Count == 0)
+                {
+                    <tr><td colspan="5" class="py-4 text-muted">Chưa có giao dịch cần đối soát.</td></tr>
+                }
+                @foreach (var attempt in attempts)
+                {
+                    var needsRefund = attempt.Status is PaymentAttemptStatus.RefundPending or PaymentAttemptStatus.NeedsReconciliation;
+                    var reported = attempt.Status == PaymentAttemptStatus.TransferReported;
+                    <tr>
+                        <td data-label="Mã đặt sân" class="py-3 pr-3"><a class="text-brand-800" href="/admin/bookings/@attempt.BookingId">@attempt.BookingCode</a><div class="text-xs text-muted">@(attempt.TransferContent is null ? attempt.RequestCode : $"Nội dung CK: {attempt.TransferContent}")</div></td>
+                        <td data-label="Phương thức" class="py-3 pr-3">@BookingLabels.PaymentMethod(attempt.Method)</td>
+                        <td data-label="Số tiền" class="fb4c-money py-3 pr-3">@VietnameseDisplay.Money(attempt.Amount)</td>
+                        <td data-label="Trạng thái" class="py-3 pr-3 @(needsRefund ? "font-semibold text-red-700" : reported ? "font-semibold text-amber-800" : "")">
+                            @BookingLabels.PaymentAttemptStatus(attempt.Status)
+                            @if (reported)
+                            {
+                                <div class="text-xs">Xác nhận trước @VietnameseDisplay.BusinessTime(attempt.ExpiresAtUtc).ToString("HH:mm")</div>
+                            }
+                        </td>
+                        <td data-label="Xử lý" class="py-3">
+                            @if (needsRefund)
+                            {
+                                @if (attempt.ExternalReference is not null)
+                                {
+                                    <p class="mb-1 text-sm font-semibold">Đã nhận @VietnameseDisplay.Money(attempt.ReportedAmount ?? attempt.Amount) · @attempt.ExternalReference</p>
+                                }
+                                <p class="mb-2 text-sm">@(attempt.Note ?? "Khách chưa nhập tài khoản nhận tiền; mở booking để lấy số điện thoại.")</p>
+                                <form method="post" action="/admin/payments/attempts/@attempt.Id/refund" class="flex flex-col gap-2 sm:flex-row">
+                                    @Html.AntiForgeryToken()
+                                    <input name="refundReference" required minlength="6" maxlength="100" class="fb-input" aria-label="Mã giao dịch hoàn tiền" placeholder="Mã giao dịch hoàn tiền" />
+                                    <input name="amount" required type="number" min="1" value="@(attempt.ReportedAmount ?? attempt.Amount)" class="fb-input w-36" aria-label="Số tiền hoàn" />
+                                    <button class="fb-button fb-button-primary" type="submit">Đã chuyển trả khách</button>
+                                </form>
+                                <form method="post" action="/admin/payments/attempts/@attempt.Id/not-received" class="mt-2" onsubmit="return confirm('Đã kiểm tra ngân hàng và không có khoản tiền này?')">
+                                    @Html.AntiForgeryToken()
+                                    <button class="fb-button fb-button-secondary" type="submit">Không nhận được tiền</button>
+                                </form>
+                            }
+                            else if (attempt.Status == PaymentAttemptStatus.Pending && attempt.BookingStatus is not (BookingStatus.PendingPayment or BookingStatus.Expired or BookingStatus.Cancelled))
+                            {
+                                <span class="text-xs text-muted">Tiền đã ghi nhận ở trang booking</span>
+                            }
+                            else if (attempt.Status == PaymentAttemptStatus.Pending || reported)
+                            {
+                                <form method="post" action="/admin/payments/attempts/@attempt.Id/confirm" class="flex flex-col gap-2 sm:flex-row">
+                                    @Html.AntiForgeryToken()
+                                    <input name="externalReference" required minlength="6" maxlength="100" class="fb-input" aria-label="Mã giao dịch thực tế" placeholder="Mã giao dịch thực tế" />
+                                    <input name="receivedAmount" required type="number" min="1" value="@attempt.Amount" class="fb-input w-36" aria-label="Số tiền nhận được" />
+                                    <button class="fb-button fb-button-primary" type="submit">Đã kiểm tra &amp; xác nhận</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-xs text-muted">@(attempt.ExternalReference ?? "—")</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (attemptsTotalPages > 1)
+    {
+        <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang đối soát thanh toán">
+            <span class="text-muted">Trang @attemptsPage / @attemptsTotalPages (@attemptsTotal lần thử)</span>
+            <div class="flex flex-wrap gap-2">
+                @if (attemptsPage > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage - 1)">Trang trước</a> }
+                @if (attemptsPage < attemptsTotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage + 1)">Trang sau</a> }
+            </div>
+        </nav>
+    }
+</section>
 
 <section class="fb4c-payment-panel fb-card p-4">
     <h1 class="text-xl font-semibold text-ink">Thanh toán</h1>
@@ -54,60 +135,6 @@
             <div class="flex flex-wrap gap-2">
                 @if (Model.Page > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-attemptsPage="@attemptsPage">Trang trước</a> }
                 @if (Model.Page < Model.TotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-attemptsPage="@attemptsPage">Trang sau</a> }
-            </div>
-        </nav>
-    }
-</section>
-
-<section class="fb4c-reconciliation-panel fb-card mt-6 p-4">
-    <h2 class="text-lg font-semibold text-ink">GĐ2 · Lần thử thanh toán &amp; đối soát</h2>
-    <p class="mt-2 text-sm text-muted">Chỉ xác nhận sau khi kiểm tra ngân hàng/POS thực tế. QR không phải bằng chứng nhận tiền. Lần thử hết hạn hoặc sai số tiền phải đối soát riêng.</p>
-    <p class="mt-1 text-xs text-muted">Tổng cộng <strong>@attemptsTotal</strong> lần thử · Trang <strong>@attemptsPage</strong> / <strong>@attemptsTotalPages</strong>.</p>
-    <div class="mt-4 overflow-x-auto">
-        <table class="fb-table fb4c-responsive-table min-w-full text-left text-sm">
-            <thead><tr class="border-b border-line"><th class="py-2 pr-3">Mã đặt sân</th><th class="py-2 pr-3">Phương thức</th><th class="py-2 pr-3">Số tiền</th><th class="py-2 pr-3">Trạng thái</th><th class="py-2">Xử lý</th></tr></thead>
-            <tbody class="divide-y divide-line">
-                @if (gd2Attempts is null || gd2Attempts.Count == 0) { <tr><td colspan="5" class="py-4 text-muted">Chưa có giao dịch cần đối soát.</td></tr> }
-                @foreach (var attempt in gd2Attempts ?? Array.Empty<FootballBooking.Application.Payments.PaymentAttemptDto>())
-                {
-                    <tr>
-                        <td data-label="Mã đặt sân" class="py-3 pr-3"><a class="text-brand-800" href="/admin/bookings/@attempt.BookingId">@attempt.BookingCode</a><div class="text-xs text-muted">@(attempt.TransferContent is null ? attempt.RequestCode : $"Nội dung CK: {attempt.TransferContent}")</div></td>
-                        <td data-label="Phương thức" class="py-3 pr-3">@BookingLabels.PaymentMethod(attempt.Method)</td>
-                        <td data-label="Số tiền" class="fb4c-money py-3 pr-3">@VietnameseDisplay.Money(attempt.Amount)</td>
-                        <td data-label="Trạng thái" class="py-3 pr-3">@BookingLabels.PaymentAttemptStatus(attempt.Status) @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.NeedsReconciliation) { <strong class="text-red-700">Cần xử lý thủ công</strong> }</td>
-                        <td data-label="Xử lý" class="py-3">
-                            @if (attempt.Status == FootballBooking.Domain.Payments.PaymentAttemptStatus.Pending)
-                            {
-                                <form method="post" action="/admin/payments/attempts/@attempt.Id/confirm" class="flex flex-col gap-2 sm:flex-row">
-                                    @Html.AntiForgeryToken()
-                                    <div>
-                                        <label class="fb-label" for="attempt-@attempt.Id-reference">Mã giao dịch thực tế</label>
-                                        <input id="attempt-@attempt.Id-reference" name="externalReference" required minlength="6" maxlength="100" class="fb-input" placeholder="Nhập mã giao dịch" />
-                                    </div>
-                                    <div>
-                                        <label class="fb-label" for="attempt-@attempt.Id-amount">Số tiền đã nhận</label>
-                                        <input id="attempt-@attempt.Id-amount" name="receivedAmount" required type="number" min="1" value="@attempt.Amount" class="fb-input w-36" />
-                                    </div>
-                                    <button class="fb-button fb-button-primary" type="submit">Đã kiểm tra &amp; xác nhận</button>
-                                </form>
-                            }
-                            else
-                            {
-                                <span class="text-xs text-muted">@(attempt.ExternalReference ?? "—")</span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    @if (attemptsTotalPages > 1)
-    {
-        <nav class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-sm" aria-label="Phân trang đối soát thanh toán">
-            <span class="text-muted">Trang @attemptsPage / @attemptsTotalPages (@attemptsTotal lần thử)</span>
-            <div class="flex flex-wrap gap-2">
-                @if (attemptsPage > 1) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage - 1)">Trang trước</a> }
-                @if (attemptsPage < attemptsTotalPages) { <a class="fb-button fb-button-secondary min-h-9 px-3" asp-action="Index" asp-route-page="@Model.Page" asp-route-attemptsPage="@(attemptsPage + 1)">Trang sau</a> }
             </div>
         </nav>
     }

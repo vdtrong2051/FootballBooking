@@ -9,6 +9,7 @@
 <section class="fb4b-success fb-container py-10">
     <div class="fb4b-success-card fb-card p-5">
         <partial name="Partials/_Alert" model='new AlertViewModel("Đã nhận yêu cầu đặt sân", "Vui lòng lưu mã đặt sân để tra cứu hoặc cung cấp cho nhân viên khi đến sân.", "success", "check-circle")' />
+        @await Component.InvokeAsync("PaymentNotice", new { booking = Model.Booking })
         <dl class="fb4b-receipt-grid mt-5 grid gap-3 text-sm sm:grid-cols-2">
             <div><dt class="text-muted">Mã đặt sân</dt><dd class="font-semibold text-ink">@Model.Booking.BookingCode</dd></div>
             <div><dt class="text-muted">Sân</dt><dd class="font-semibold text-ink">@Model.Booking.FieldName</dd></div>
@@ -65,6 +66,10 @@
             @if (Model.Booking.Status == FootballBooking.Domain.Bookings.BookingStatus.PendingPayment)
             {
                 <a class="fb-button fb-button-primary" href="/booking/pay/@Model.Booking.BookingCode">Tiếp tục thanh toán</a>
+            }
+            else if (Model.Booking.Status is BookingStatus.Expired or BookingStatus.Cancelled)
+            {
+                <a class="fb-button fb-button-primary" href="/booking/pay/@Model.Booking.BookingCode">Xem tình trạng tiền cọc</a>
             }
             <a class="fb-button fb-button-secondary" href="/booking/lookup">Tra cứu đặt sân</a>
             @if (User.Identity?.IsAuthenticated == true)
