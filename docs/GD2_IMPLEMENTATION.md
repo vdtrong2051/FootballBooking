@@ -10,6 +10,15 @@
 
 `PaymentAttempt: Pending -> Succeeded / Expired / Cancelled / NeedsReconciliation`.
 
+`Pending -> TransferReported -> Succeeded`, or `-> RefundPending -> Refunded / TransferNotFound`.
+
+- **TransferReported**: the customer pressed "Tôi đã chuyển khoản". This is their word, not proof: the site has no bank feed. The field stays held for `BookingPolicy:TransferConfirmationMinutes` (30) from that moment, once per booking.
+- **RefundPending**: staff did not confirm in time, the booking was cancelled, or the customer reported after the hold ended. The field is free again. There is no background job: pages compute the deadline when opened, and `/admin/payments` stores it.
+- **Refunded**: staff sent the money back in their banking app and entered the reference. One receipt and one refund are recorded together, so totals stay at zero. `NeedsReconciliation` is closed the same way.
+- **TransferNotFound**: staff checked the bank and found nothing. The ledger is untouched.
+
+Recording a deposit on `/admin/bookings/{id}` also closes the customer's open attempt. New statuses are integers in the existing column; **no schema change**. The refund account is kept in `PaymentAttempts.Note`.
+
 `Bookings: PendingPayment -> Confirmed` only after a trusted confirmation (manual bank-statement verification or development-only signed demo callback), under GĐ0 field-date lock, with amount and conflict re-check.
 
 `Payments`: only durable *succeeded* receipts; one receipt created in the same EF Core SaveChanges transaction as the attempt status and Booking confirmation.
@@ -20,9 +29,11 @@ Late transfers: `NeedsReconciliation` on attempt, **not** a booking confirmation
 
 - GET `/booking/pay/{code}` — guest newly created booking in current protected TempData or authenticated owning user.
 - POST `/booking/pay/{code}/start` — antiforgery + ownership + rate-limit; create/reuse attempt.
-- GET `/booking/pay/{code}/status` — ownership + `no-store`, read-only status.
+- GET `/booking/pay/{code}/status` — ownership + `no-store`, read-only state token; the checkout page polls it every 10 seconds and reloads on change.
+- POST `/booking/pay/{code}/reported`, `/refund-account` — antiforgery + ownership + rate-limit.
 - GET `/admin/payments` — attempts, existing booking payments listing (authorized).
 - POST `/admin/payments/attempts/{id}/confirm` — Admin `CanManagePayments` + antiforgery; server verifies amount/reference/hold/conflict.
+- POST `/admin/payments/attempts/{id}/refund`, `/not-received` — Admin `CanManagePayments` + antiforgery.
 - POST `/dev/payments/notify` — development-only, config-gated, HMAC-SHA256 + timestamp. Not a provider callback.
 
 ### Secrets and bank account

@@ -57,13 +57,15 @@ public sealed class PaymentAttemptService(
         var existing = await store.ListAttemptsForUpdateAsync(bookingId, ct);
         if (existing.Any(x => x.Status == PaymentAttemptStatus.NeedsReconciliation))
             return PaymentAttemptResult.Fail("Booking đang có khoản tiền cần đối soát; vui lòng liên hệ nhân viên.");
+        if (existing.Any(x => x.Status is PaymentAttemptStatus.TransferReported or PaymentAttemptStatus.RefundPending))
+            return PaymentAttemptResult.Fail("Bạn đã báo chuyển khoản cho booking này. Vui lòng đợi nhân viên kiểm tra.");
         foreach (var previous in existing)
         {
             previous.Expire(now);
             if (previous.IsLive(now) && previous.Method == method && previous.Amount == amountToCollect)
             {
                 await store.SaveChangesAsync(ct);
-                return PaymentAttemptResult.Ok(ToDto(previous, booking.BookingCode));
+                return PaymentAttemptResult.Ok(PaymentAttemptDto.From(previous, booking.BookingCode));
             }
             previous.Cancel(now);
         }
@@ -72,7 +74,44 @@ public sealed class PaymentAttemptService(
             "FBPAY" + Guid.NewGuid().ToString("N")[..18].ToUpperInvariant(), booking.ExpiresAtUtc.Value, now);
         store.AddAttempt(attempt);
         await store.SaveChangesAsync(ct);
-        return PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode));
+        return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
+    }
+
+    public async Task<PaymentAttemptResult> ReportTransferAsync(Guid bookingId, CancellationToken ct = default)
+    {
+        var info = await store.FindBookingSnapshotAsync(bookingId, ct);
+        if (info is null) return PaymentAttemptResult.Fail("Không tìm thấy booking.");
+        await using var lockHandle = await bookingLock.TryAcquireAsync(info.FieldId, info.BookingDate, LockTimeout, ct);
+        if (lockHandle is null) return PaymentAttemptResult.Fail("Booking đang được xử lý, vui lòng thử lại.");
+
+        var now = clock.UtcNow;
+        var booking = await store.GetBookingAsync(bookingId, ct);
+        if (booking is null) return PaymentAttemptResult.Fail("Không tìm thấy booking.");
+        if (booking.Status is not (BookingStatus.PendingPayment or BookingStatus.Expired or BookingStatus.Cancelled))
+            return PaymentAttemptResult.Fail("Booking đã được xác nhận, bạn không cần báo chuyển khoản nữa.");
+
+        var attempts = await store.ListAttemptsForUpdateAsync(bookingId, ct);
+        // Reporting once is enough; again must not prolong the hold or reopen a closed case.
+        var known = attempts.FirstOrDefault(x => x.Status is PaymentAttemptStatus.TransferReported || x.AwaitsRefund
+            || x.Status is PaymentAttemptStatus.Refunded or PaymentAttemptStatus.TransferNotFound);
+        if (known is not null) return PaymentAttemptResult.Ok(PaymentAttemptDto.From(known, booking.BookingCode));
+        var attempt = attempts.FirstOrDefault(x => x.Method is PaymentMethod.VietQr or PaymentMethod.BankTransfer
+            && x.Status is PaymentAttemptStatus.Pending or PaymentAttemptStatus.Expired);
+        if (attempt is null) return PaymentAttemptResult.Fail("Vui lòng chọn VietQR hoặc chuyển khoản trước.");
+
+        booking.ExpireIfNeeded(now);
+        if (booking.Status == BookingStatus.PendingPayment && attempt.IsLive(now))
+        {
+            var confirmBefore = now.AddMinutes((bookingPolicy ?? new BookingPolicyOptions()).TransferConfirmationMinutes);
+            booking.ExtendHold(confirmBefore, now);
+            attempt.ReportTransfer(confirmBefore, now);
+        }
+        else
+        {
+            attempt.RequestRefund(now); // The field may already be someone else's.
+        }
+        await store.SaveChangesAsync(ct);
+        return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
     }
 
     public async Task<IReadOnlyList<PaymentAttemptDto>> ListForBookingAsync(Guid bookingId, CancellationToken ct = default)
@@ -80,7 +119,7 @@ public sealed class PaymentAttemptService(
         var booking = await store.FindBookingSnapshotAsync(bookingId, ct);
         if (booking is null) return [];
         var attempts = await store.ListLatestAttemptsAsync(bookingId, 20, ct);
-        return attempts.Select(x => ToDto(x, booking.BookingCode)).ToArray();
+        return attempts.Select(x => PaymentAttemptDto.From(x, booking.BookingCode)).ToArray();
     }
 
     public async Task<IReadOnlyList<PaymentAttemptDto>> ListRecentAsync(
@@ -92,7 +131,7 @@ public sealed class PaymentAttemptService(
         var rows = await store.ListRecentAttemptsAsync(count, ct);
 
         return rows
-            .Select(row => ToDto(row.Attempt, row.BookingCode))
+            .Select(row => PaymentAttemptDto.From(row.Attempt, row.BookingCode, row.BookingStatus))
             .ToArray();
     }
 
@@ -119,10 +158,12 @@ public sealed class PaymentAttemptService(
         if (attempt.Status == PaymentAttemptStatus.Succeeded)
             return string.Equals(attempt.ExternalReference, reference, StringComparison.OrdinalIgnoreCase)
                 && attempt.ReportedAmount == receivedAmount
-                ? PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode))
+                ? PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode))
                 : PaymentAttemptResult.Fail("Giao dịch đã được xác nhận bằng tham chiếu khác.");
         if (attempt.Status == PaymentAttemptStatus.NeedsReconciliation)
             return PaymentAttemptResult.Fail("Khoản tiền đang chờ xử lý thủ công; không thể tự xác nhận lại.");
+        if (attempt.Status is PaymentAttemptStatus.RefundPending or PaymentAttemptStatus.Refunded or PaymentAttemptStatus.TransferNotFound)
+            return PaymentAttemptResult.Fail("Đã quá thời gian xác nhận; khoản này được xử lý ở mục hoàn tiền.");
         if (await store.IsReferenceUsedAsync(reference, attempt.Id, ct))
             return PaymentAttemptResult.Fail("Mã giao dịch đã được ghi nhận trước đó.");
 
@@ -131,7 +172,7 @@ public sealed class PaymentAttemptService(
             attempt.FlagForReconciliation(reference, receivedAmount,
                 "Tiền đến cho lần thử đã hủy/thất bại; cần đối soát hoặc hoàn tiền.", now);
             await store.SaveChangesAsync(ct);
-            return PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode));
+            return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
         }
 
         var expired = booking.ExpireIfNeeded(now) || attempt.ExpiresAtUtc <= now
@@ -143,7 +184,7 @@ public sealed class PaymentAttemptService(
                 : "Booking đã chuyển trạng thái; không tự xác nhận thanh toán.";
             attempt.FlagForReconciliation(reference, receivedAmount, reason, now);
             await store.SaveChangesAsync(ct);
-            return PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode));
+            return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
         }
 
         var conflicts = await store.ListOtherBookingsAsync(booking.FieldId, booking.BookingDate, booking.Id, ct);
@@ -153,7 +194,7 @@ public sealed class PaymentAttemptService(
             attempt.FlagForReconciliation(reference, receivedAmount,
                 "Khung giờ đã được booking khác giữ/đặt; cần đối soát hoặc hoàn tiền.", now);
             await store.SaveChangesAsync(ct);
-            return PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode));
+            return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
         }
 
         var receiptNote = environment.IsDevelopment && reference.StartsWith("LAN-DEMO-", StringComparison.Ordinal)
@@ -168,10 +209,6 @@ public sealed class PaymentAttemptService(
             booking.Confirm(now);
         attempt.Confirm(reference, receivedAmount, actorId, now);
         await store.SaveChangesAsync(ct); // EF Core saves ledger + booking + attempt atomically.
-        return PaymentAttemptResult.Ok(ToDto(attempt, booking.BookingCode));
+        return PaymentAttemptResult.Ok(PaymentAttemptDto.From(attempt, booking.BookingCode));
     }
-
-    private static PaymentAttemptDto ToDto(PaymentAttempt x, string code)
-        => new(x.Id, x.BookingId, code, x.Method, x.Amount, x.RequestCode,
-            x.Status, x.ExpiresAtUtc, x.CreatedAtUtc, x.ExternalReference, x.ReportedAmount);
 }

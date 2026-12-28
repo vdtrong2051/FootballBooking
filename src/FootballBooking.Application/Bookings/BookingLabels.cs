@@ -17,6 +17,10 @@ public static class BookingLabels
         Domain.Payments.PaymentAttemptStatus.Expired => "Hết hạn",
         Domain.Payments.PaymentAttemptStatus.Cancelled => "Đã hủy",
         Domain.Payments.PaymentAttemptStatus.NeedsReconciliation => "Cần đối soát",
+        Domain.Payments.PaymentAttemptStatus.TransferReported => "Khách báo đã chuyển",
+        Domain.Payments.PaymentAttemptStatus.RefundPending => "Chờ hoàn tiền",
+        Domain.Payments.PaymentAttemptStatus.Refunded => "Đã hoàn tiền",
+        Domain.Payments.PaymentAttemptStatus.TransferNotFound => "Không nhận được tiền",
         _ => "Không rõ"
     };
 

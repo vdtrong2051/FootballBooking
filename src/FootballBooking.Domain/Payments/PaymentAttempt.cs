@@ -41,7 +41,11 @@ public sealed class PaymentAttempt
     public DateTimeOffset UpdatedAtUtc { get; private set; }
     public DateTimeOffset? ProcessedAtUtc { get; private set; }
 
-    public bool IsLive(DateTimeOffset now) => Status == PaymentAttemptStatus.Pending && ExpiresAtUtc > now;
+    public bool IsLive(DateTimeOffset now)
+        => Status is PaymentAttemptStatus.Pending or PaymentAttemptStatus.TransferReported && ExpiresAtUtc > now;
+
+    /// <summary>Money that may be in the account without paying for a booking.</summary>
+    public bool AwaitsRefund => Status is PaymentAttemptStatus.RefundPending or PaymentAttemptStatus.NeedsReconciliation;
 
     public void Expire(DateTimeOffset now)
     {
@@ -57,6 +61,54 @@ public sealed class PaymentAttempt
         if (Status != PaymentAttemptStatus.Pending) return;
         Status = PaymentAttemptStatus.Cancelled;
         UpdatedAtUtc = now;
+    }
+
+    /// <summary>The customer's word only: it buys staff time to check the bank, it is not a payment.</summary>
+    public void ReportTransfer(DateTimeOffset confirmBeforeUtc, DateTimeOffset now)
+    {
+        if (Status != PaymentAttemptStatus.Pending || ExpiresAtUtc <= now)
+            throw new InvalidOperationException("Payment attempt is no longer live.");
+        ExpiresAtUtc = confirmBeforeUtc;
+        Status = PaymentAttemptStatus.TransferReported;
+        UpdatedAtUtc = now;
+    }
+
+    /// <summary>Closes the attempt when staff recorded the money on the booking itself.</summary>
+    public void SettleFromLedger(Guid? verifiedBy, DateTimeOffset now)
+    {
+        if (!IsLive(now)) throw new InvalidOperationException("Payment attempt is no longer live.");
+        VerifiedByUserId = verifiedBy;
+        ProcessedAtUtc = now;
+        UpdatedAtUtc = now;
+        Status = PaymentAttemptStatus.Succeeded;
+    }
+
+    public void RequestRefund(DateTimeOffset now)
+    {
+        if (Status is not (PaymentAttemptStatus.Pending or PaymentAttemptStatus.Expired or PaymentAttemptStatus.TransferReported))
+            throw new InvalidOperationException("Payment attempt cannot be refunded.");
+        Status = PaymentAttemptStatus.RefundPending;
+        UpdatedAtUtc = now;
+    }
+
+    public void SetRefundAccount(string account, DateTimeOffset now)
+    {
+        if (!AwaitsRefund) throw new InvalidOperationException("No refund is pending.");
+        if (string.IsNullOrWhiteSpace(account) || account.Length > 500) throw new ArgumentException("Invalid refund account.", nameof(account));
+        Note = account;
+        UpdatedAtUtc = now;
+    }
+
+    public void CloseRefund(PaymentAttemptStatus outcome, long? refundedAmount, Guid? handledBy, DateTimeOffset now)
+    {
+        if (!AwaitsRefund) throw new InvalidOperationException("No refund is pending.");
+        if (outcome is not (PaymentAttemptStatus.Refunded or PaymentAttemptStatus.TransferNotFound))
+            throw new ArgumentOutOfRangeException(nameof(outcome));
+        ReportedAmount = refundedAmount ?? ReportedAmount;
+        VerifiedByUserId = handledBy;
+        ProcessedAtUtc = now;
+        UpdatedAtUtc = now;
+        Status = outcome;
     }
 
     public void Confirm(string reference, long receivedAmount, Guid? verifiedBy, DateTimeOffset now)

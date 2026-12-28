@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using FootballBooking.Application.Bookings;
+using FootballBooking.Application.Payments;
 using FootballBooking.Application.Common.Security;
 using FootballBooking.Application.Common.Formatting;
 using FootballBooking.Application.Common.Time;
@@ -16,7 +17,8 @@ namespace FootballBooking.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [Route("admin/bookings")]
 [Authorize(Policy = "CanAccessBookings")]
-public sealed class BookingsController(IBookingService bookingService, IFieldService fieldService, ISystemClock clock,
+public sealed class BookingsController(IBookingService bookingService, IFieldService fieldService,
+    IPaymentAttemptService paymentAttempts, ISystemClock clock,
     BookingPolicyOptions? bookingPolicy = null,
     IBookingOperationsService? operations = null) : Controller
 {
@@ -124,6 +126,8 @@ public sealed class BookingsController(IBookingService bookingService, IFieldSer
         return View(new AdminBookingDetailViewModel
         {
             Booking = booking,
+            Progress = PaymentProgress.Of(booking.Status, booking.ExpiresAtUtc,
+                await paymentAttempts.ListForBookingAsync(id, cancellationToken), clock.UtcNow),
             DepositRequiredAmount = BookingDepositPolicy.RequiredAmount(booking.TotalAmount, bookingPolicy ?? new BookingPolicyOptions())
         });
     }
